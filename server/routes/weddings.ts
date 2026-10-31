@@ -9,7 +9,7 @@ import {
 } from '../models/wedding.js';
 import { ImageModel } from '../models/image.js';
 import { requireAdmin } from '../auth.js';
-import { connectDb } from '../db.js';
+import { connectDb, handleSafeRouteError } from '../db.js';
 
 export function createAdminWeddingsRouter(): Router {
   const router = Router();
@@ -48,8 +48,8 @@ export function createAdminWeddingsRouter(): Router {
       });
 
       res.status(200).json(list);
-    } catch (_error) {
-      res.status(500).json({ error: 'InternalServerError', message: 'Failed to retrieve weddings' });
+    } catch (error) {
+      handleSafeRouteError('GET /api/admin/weddings', error, res, 'Failed to retrieve weddings');
     }
   });
 
@@ -92,8 +92,8 @@ export function createAdminWeddingsRouter(): Router {
 
       const responseObj = created.toJSON();
       res.status(201).json(responseObj);
-    } catch (_error) {
-      res.status(500).json({ error: 'InternalServerError', message: 'Failed to create wedding' });
+    } catch (error) {
+      handleSafeRouteError('POST /api/admin/weddings', error, res, 'Failed to create wedding');
     }
   });
 
@@ -115,8 +115,8 @@ export function createAdminWeddingsRouter(): Router {
       }
 
       res.status(200).json(wedding);
-    } catch (_error) {
-      res.status(500).json({ error: 'InternalServerError', message: 'Failed to retrieve wedding' });
+    } catch (error) {
+      handleSafeRouteError('GET /api/admin/weddings/:id', error, res, 'Failed to retrieve wedding');
     }
   });
 
@@ -181,8 +181,8 @@ export function createAdminWeddingsRouter(): Router {
       await existing.save();
 
       res.status(200).json(existing.toJSON());
-    } catch (_error) {
-      res.status(500).json({ error: 'InternalServerError', message: 'Failed to update wedding' });
+    } catch (error) {
+      handleSafeRouteError('PUT /api/admin/weddings/:id', error, res, 'Failed to update wedding');
     }
   });
 
@@ -216,8 +216,8 @@ export function createAdminWeddingsRouter(): Router {
       await WeddingModel.findByIdAndDelete(new mongoose.Types.ObjectId(id));
 
       res.status(200).json({ success: true, message: 'Wedding deleted successfully' });
-    } catch (_error) {
-      res.status(500).json({ error: 'InternalServerError', message: 'Failed to delete wedding' });
+    } catch (error) {
+      handleSafeRouteError('DELETE /api/admin/weddings/:id', error, res, 'Failed to delete wedding');
     }
   });
 

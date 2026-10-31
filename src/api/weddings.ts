@@ -54,6 +54,18 @@ export interface AdminDesign {
   };
 }
 
+export class DatabaseUnavailableError extends Error {
+  status: number;
+  code: string;
+
+  constructor(message = 'Database is not reachable. Please try again.') {
+    super(message);
+    this.name = 'DatabaseUnavailableError';
+    this.status = 503;
+    this.code = 'DatabaseUnavailable';
+  }
+}
+
 /**
  * Fetch all weddings for admin dashboard
  */
@@ -62,7 +74,11 @@ export async function listWeddings(): Promise<WeddingSummary[]> {
     headers: { Accept: 'application/json' },
   });
   if (!response.ok) {
-    throw new Error('Failed to load weddings list');
+    const data = await response.json().catch(() => ({}));
+    if (response.status === 503 || data.error === 'DatabaseUnavailable') {
+      throw new DatabaseUnavailableError();
+    }
+    throw new Error(data.message || 'Failed to load weddings list');
   }
   return response.json();
 }
@@ -75,10 +91,14 @@ export async function getWedding(id: string): Promise<WeddingRecord> {
     headers: { Accept: 'application/json' },
   });
   if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    if (response.status === 503 || data.error === 'DatabaseUnavailable') {
+      throw new DatabaseUnavailableError();
+    }
     if (response.status === 404) {
       throw new Error('Wedding not found');
     }
-    throw new Error('Failed to load wedding details');
+    throw new Error(data.message || 'Failed to load wedding details');
   }
   return response.json();
 }
@@ -98,6 +118,9 @@ export async function createWedding(data: WeddingInput): Promise<WeddingRecord> 
 
   const resJson = await response.json().catch(() => ({}));
   if (!response.ok) {
+    if (response.status === 503 || resJson.error === 'DatabaseUnavailable') {
+      throw new DatabaseUnavailableError();
+    }
     throw new Error(resJson.message || 'Failed to create wedding');
   }
   return resJson;
@@ -118,6 +141,9 @@ export async function updateWedding(id: string, data: WeddingInput): Promise<Wed
 
   const resJson = await response.json().catch(() => ({}));
   if (!response.ok) {
+    if (response.status === 503 || resJson.error === 'DatabaseUnavailable') {
+      throw new DatabaseUnavailableError();
+    }
     throw new Error(resJson.message || 'Failed to update wedding');
   }
   return resJson;
@@ -132,7 +158,11 @@ export async function deleteWedding(id: string): Promise<void> {
     headers: { Accept: 'application/json' },
   });
   if (!response.ok) {
-    throw new Error('Failed to delete wedding');
+    const data = await response.json().catch(() => ({}));
+    if (response.status === 503 || data.error === 'DatabaseUnavailable') {
+      throw new DatabaseUnavailableError();
+    }
+    throw new Error(data.message || 'Failed to delete wedding');
   }
 }
 
@@ -165,6 +195,9 @@ export async function uploadAdminImage(blob: Blob, contentType: string): Promise
 
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
+    if (response.status === 503 || data.error === 'DatabaseUnavailable') {
+      throw new DatabaseUnavailableError();
+    }
     throw new Error(data.message || 'Failed to upload image');
   }
   return data;

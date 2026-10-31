@@ -33,6 +33,7 @@ import {
   WeddingInput,
   WeddingEventInput,
   AdminDesign,
+  DatabaseUnavailableError,
 } from '../api/weddings';
 import { isValidGoogleMapsUrl, formatEventTypeName } from '../utils/formatters';
 import { resizeImageInBrowser } from '../utils/imageResize';
@@ -154,7 +155,18 @@ export const WeddingFormPage: React.FC = () => {
         }
       } catch (err: any) {
         if (isMounted) {
-          setErrorMessage(err.message || 'Failed to load data');
+          const isDbErr =
+            err instanceof DatabaseUnavailableError ||
+            err?.code === 'DatabaseUnavailable' ||
+            err?.status === 503 ||
+            err?.message?.includes('Database is not reachable');
+          setErrorMessage(
+            isDbErr
+              ? (isUrdu
+                  ? 'اس وقت ڈیٹا بیس سے رابطہ نہیں ہو پا رہا ہے۔ براہ کرم ایک منٹ بعد دوبارہ کوشش کیجیے۔'
+                  : 'Cannot reach the database right now. Please try again in a minute.')
+              : (err.message || 'Failed to load data')
+          );
         }
       } finally {
         if (isMounted) {
@@ -246,9 +258,19 @@ export const WeddingFormPage: React.FC = () => {
         imageError: null,
       });
     } catch (err: any) {
+      const isDbErr =
+        err instanceof DatabaseUnavailableError ||
+        err?.code === 'DatabaseUnavailable' ||
+        err?.status === 503 ||
+        err?.message?.includes('Database is not reachable');
+
       updateEventField(eventId, {
         isUploadingImage: false,
-        imageError: err.message || 'Image upload failed. Allowed formats: JPG, PNG, WebP (< 1 MB).',
+        imageError: isDbErr
+          ? (isUrdu
+              ? 'اس وقت ڈیٹا بیس سے رابطہ نہیں ہو پا رہا ہے۔ براہ کرم ایک منٹ بعد دوبارہ کوشش کیجیے۔'
+              : 'Cannot reach the database right now. Please try again in a minute.')
+          : (err.message || 'Image upload failed. Allowed formats: JPG, PNG, WebP (< 1 MB).'),
       });
     }
   };
@@ -356,7 +378,21 @@ export const WeddingFormPage: React.FC = () => {
       // Scroll to top to see confirmation
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err: any) {
-      setErrorMessage(err.message || 'Failed to save wedding. Please check the values.');
+      const isDbErr =
+        err instanceof DatabaseUnavailableError ||
+        err?.code === 'DatabaseUnavailable' ||
+        err?.status === 503 ||
+        err?.message?.includes('Database is not reachable');
+
+      if (isDbErr) {
+        setErrorMessage(
+          isUrdu
+            ? 'اس وقت ڈیٹا بیس سے رابطہ نہیں ہو پا رہا ہے۔ براہ کرم ایک منٹ بعد دوبارہ کوشش کیجیے۔'
+            : 'Cannot reach the database right now. Please try again in a minute.'
+        );
+      } else {
+        setErrorMessage(err.message || 'Failed to save wedding. Please check the values.');
+      }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
       setSaving(false);

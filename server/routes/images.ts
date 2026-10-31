@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { ImageModel } from '../models/image.js';
 import { requireAdmin } from '../auth.js';
-import { connectDb } from '../db.js';
+import { connectDb, handleSafeRouteError } from '../db.js';
 
 /**
  * Validates file magic bytes against allowed image formats
@@ -71,8 +71,8 @@ export function createPublicImageRouter(): Router {
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       res.status(200).send(image.data);
-    } catch (_error) {
-      res.status(500).json({ error: 'InternalServerError', message: 'Something went wrong' });
+    } catch (error) {
+      handleSafeRouteError('GET /api/images/:id', error, res, 'Image could not be retrieved');
     }
   });
 
@@ -124,8 +124,8 @@ export function createAdminImageRouter(): Router {
         contentType: detectedType,
         size: buffer.length,
       });
-    } catch (_error) {
-      res.status(500).json({ error: 'InternalServerError', message: 'Something went wrong' });
+    } catch (error) {
+      handleSafeRouteError('POST /api/admin/images', error, res, 'Image upload failed');
     }
   });
 
@@ -146,8 +146,8 @@ export function createAdminImageRouter(): Router {
       }
 
       res.status(200).json({ success: true, message: 'Image deleted successfully' });
-    } catch (_error) {
-      res.status(500).json({ error: 'InternalServerError', message: 'Something went wrong' });
+    } catch (error) {
+      handleSafeRouteError('DELETE /api/admin/images/:id', error, res, 'Image deletion failed');
     }
   });
 

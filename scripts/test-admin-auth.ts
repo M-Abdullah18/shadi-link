@@ -23,6 +23,7 @@ import {
   parsePakistanDate,
 } from '../server/models/wedding.js';
 import { detectMagicBytes } from '../server/routes/images.js';
+import { isDatabaseConnectionError, handleSafeRouteError } from '../server/db.js';
 
 const BASE_URL = process.env.TEST_BASE_URL || 'http://localhost:3000';
 
@@ -270,6 +271,58 @@ async function runAllTests() {
       }
     }
     assert(rateLimited, 'Rate limit triggered with HTTP 429 within 15 minutes window');
+
+    // ----------------------------------------------------
+    // Section 9: Diagnostic Logging & DatabaseUnavailable (503) Handling
+    // ----------------------------------------------------
+    console.log('\n--- Testing Database Error Diagnostics & 503 Mapping ---');
+    assert(
+      isDatabaseConnectionError({ name: 'MongooseServerSelectionError', message: 'connection timed out' }),
+      'MongooseServerSelectionError correctly identified as DatabaseConnectionError'
+    );
+    assert(
+      isDatabaseConnectionError({ name: 'MongoNetworkError', message: 'failed to connect' }),
+      'MongoNetworkError correctly identified as DatabaseConnectionError'
+    );
+    assert(
+      isDatabaseConnectionError(new Error('MONGODB_URI environment variable is missing')),
+      'Missing MONGODB_URI error correctly identified as DatabaseConnectionError'
+    );
+    assert(
+      !isDatabaseConnectionError(new Error('ValidationError: invalid field')),
+      'General ValidationError correctly NOT identified as DatabaseConnectionError'
+    );
+
+    // Test handleSafeRouteError returns 503 with DatabaseUnavailable and redacts sensitive URI
+    let capturedStatus = 0;
+    let capturedBody: any = null;
+    const mockRes = {
+      status(s: number) {
+        capturedStatus = s;
+        return this;
+      },
+      json(b: any) {
+        capturedBody = b;
+        return this;
+      },
+    };
+
+    handleSafeRouteError(
+      'GET /api/admin/weddings',
+      { name: 'MongooseServerSelectionError', message: 'connect failed mongodb+srv://user:pass@cluster.mongodb.net/db' },
+      mockRes
+    );
+
+    assert(capturedStatus === 503, 'handleSafeRouteError returns HTTP 503 for db connection error');
+    assert(capturedBody?.error === 'DatabaseUnavailable', 'Response contains error: DatabaseUnavailable');
+    assert(
+      capturedBody?.message === 'Database is not reachable. Please try again.',
+      'Response contains exact friendly message: "Database is not reachable. Please try again."'
+    );
+    assert(
+      !JSON.stringify(capturedBody).includes('mongodb+srv') && !JSON.stringify(capturedBody).includes('user:pass'),
+      'Zero credentials or connection strings leaked in 503 response'
+    );
 
   } catch (error: any) {
     console.error('[ERROR] Unexpected test execution error:', error.message);

@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { checkAdminAuth, logoutAdmin } from '../api/auth';
-import { listWeddings, deleteWedding, WeddingSummary } from '../api/weddings';
+import { listWeddings, deleteWedding, WeddingSummary, DatabaseUnavailableError } from '../api/weddings';
 
 export const DashboardPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
@@ -56,11 +56,20 @@ export const DashboardPage: React.FC = () => {
     try {
       const data = await listWeddings();
       setWeddings(data);
-    } catch (_err) {
+    } catch (err: any) {
+      const isDbErr =
+        err instanceof DatabaseUnavailableError ||
+        err?.code === 'DatabaseUnavailable' ||
+        err?.status === 503 ||
+        err?.message?.includes('Database is not reachable');
       setFetchError(
-        isUrdu
-          ? 'جوڑوں کی فہرست لوڈ کرنے میں دشواری پیش آئی۔ برائے مہربانی صفحہ ریفریش کریں۔'
-          : 'Could not load the list of couples. Please try refreshing.'
+        isDbErr
+          ? (isUrdu
+              ? 'اس وقت ڈیٹا بیس سے رابطہ نہیں ہو پا رہا ہے۔ براہ کرم ایک منٹ بعد دوبارہ کوشش کیجیے۔'
+              : 'Cannot reach the database right now. Please try again in a minute.')
+          : (isUrdu
+              ? 'جوڑوں کی فہرست لوڈ کرنے میں دشواری پیش آئی۔ برائے مہربانی صفحہ ریفریش کریں۔'
+              : 'Could not load the list of couples. Please try refreshing.')
       );
     } finally {
       setLoading(false);
@@ -87,11 +96,20 @@ export const DashboardPage: React.FC = () => {
       await deleteWedding(deletingId);
       setWeddings((prev) => prev.filter((w) => w.id !== deletingId));
       setDeletingId(null);
-    } catch (_err) {
+    } catch (err: any) {
+      const isDbErr =
+        err instanceof DatabaseUnavailableError ||
+        err?.code === 'DatabaseUnavailable' ||
+        err?.status === 503 ||
+        err?.message?.includes('Database is not reachable');
       setDeleteError(
-        isUrdu
-          ? 'حذف کرنے میں خرابی ہوئی۔ دوبارہ کوشش کیجیے۔'
-          : 'Failed to delete wedding. Please try again.'
+        isDbErr
+          ? (isUrdu
+              ? 'اس وقت ڈیٹا بیس سے رابطہ نہیں ہو پا رہا ہے۔ براہ کرم ایک منٹ بعد دوبارہ کوشش کیجیے۔'
+              : 'Cannot reach the database right now. Please try again in a minute.')
+          : (isUrdu
+              ? 'حذف کرنے میں خرابی ہوئی۔ دوبارہ کوشش کیجیے۔'
+              : 'Failed to delete wedding. Please try again.')
       );
     } finally {
       setIsDeleting(false);
