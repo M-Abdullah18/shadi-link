@@ -451,7 +451,7 @@ a.btn {
 }
 
 .bismillah-tag {
-  font-family: var(--font-cinzel);
+  font-family: var(--font-cinzel, 'Cinzel', serif);
   font-size: 0.75rem;
   letter-spacing: 4px;
   color: #d4af37;
@@ -460,7 +460,7 @@ a.btn {
 }
 
 .arabic-calligraphy {
-  font-family: var(--font-amiri);
+  font-family: var(--font-amiri, 'Amiri', serif);
   font-size: 2.6rem;
   color: #f7e7ad;
   line-height: 1.4;
@@ -493,7 +493,7 @@ a.btn {
 }
 
 .main-heading {
-  font-family: var(--font-serif);
+  font-family: var(--font-serif, 'Playfair Display', serif);
   font-size: 2.4rem;
   color: #ffffff;
   line-height: 1.2;
@@ -507,7 +507,7 @@ a.btn {
 }
 
 .sub-text {
-  font-family: var(--font-sans);
+  font-family: var(--font-sans, 'Montserrat', sans-serif);
   font-size: 0.88rem;
   font-weight: 300;
   line-height: 1.8;
@@ -521,7 +521,7 @@ a.btn {
 .scroll-btn {
   background: linear-gradient(135deg, #cbb061 0%, #a88a38 100%);
   color: #03180e;
-  font-family: var(--font-sans);
+  font-family: var(--font-sans, 'Montserrat', sans-serif);
   font-weight: 600;
   font-size: 0.85rem;
   padding: 12px 36px;
@@ -568,6 +568,17 @@ a.btn {
   animation: arrowBounce 1.4s ease-in-out infinite;
 }
 
+.floral-accent {
+  position: absolute;
+  bottom: -8px;
+  left: -8px;
+  width: 140px;
+  opacity: 0.25;
+  pointer-events: none;
+  filter: drop-shadow(0 0 8px rgba(212, 175, 55, 0.3));
+}
+
+/* Floral Watermark Position & Floating Animation */
 .flower-watermark {
   position: absolute;
   bottom: 0;
@@ -580,6 +591,30 @@ a.btn {
   opacity: 0.9;
   filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.5));
   animation: floatUpDown 4s ease-in-out infinite;
+}
+
+@keyframes floatUpDown {
+  0% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+  100% {
+    transform: translateY(0px);
+  }
+}
+
+@keyframes arrowBounce {
+  0%, 20%, 50%, 80%, 100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(4px);
+  }
+  60% {
+    transform: translateY(2px);
+  }
 }
 
 /* ================= SECTION 3: DATE SECTION ================= */
