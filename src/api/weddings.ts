@@ -2,6 +2,7 @@ export interface WeddingEventInput {
   type: 'mehndi' | 'nikah' | 'barat' | 'shaadi' | 'walima';
   startsAt: string; // ISO string or YYYY-MM-DDTHH:mm:00
   venueName: string;
+  venueAddress?: string;
   venueImageId?: string | null;
   mapUrl: string;
 }

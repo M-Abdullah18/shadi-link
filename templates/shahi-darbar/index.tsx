@@ -208,7 +208,7 @@ export const ShahiDarbarTemplate: React.FC<TemplateComponentProps> = ({
                     </div>
                     <div className="flex items-center gap-2 sm:col-span-2">
                       <MapPin className="w-4 h-4 text-[#800020] shrink-0" />
-                      <span>{isUrdu && evt.venueAddressUr ? evt.venueAddressUr : `${evt.venueName}, ${evt.venueAddress}`}</span>
+                      <span>{isUrdu && evt.venueAddressUr ? evt.venueAddressUr : (evt.venueAddress ? `${evt.venueName}, ${evt.venueAddress}` : evt.venueName)}</span>
                     </div>
                     {evt.dressCode && (
                       <div className="sm:col-span-2 pt-2 border-t border-[#E6CA65]/30 text-[11px] text-[#002366] italic">

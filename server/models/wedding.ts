@@ -121,6 +121,7 @@ export const WeddingEventZodSchema = z.object({
     }
   }),
   venueName: z.string().trim().min(1, 'Venue name is required').max(100, 'Venue name cannot exceed 100 characters'),
+  venueAddress: z.string().trim().max(160, 'Venue address cannot exceed 160 characters').optional().default(''),
   venueImageId: z.string().trim().optional().nullable(),
   mapUrl: z
     .string()
@@ -160,6 +161,7 @@ export interface IWeddingEvent {
   type: EventType;
   startsAt: Date;
   venueName: string;
+  venueAddress?: string;
   venueImageId?: string | null;
   mapUrl: string;
 }
@@ -199,6 +201,12 @@ const WeddingEventSchema = new Schema<IWeddingEvent>(
       required: true,
       trim: true,
       maxlength: 100,
+    },
+    venueAddress: {
+      type: String,
+      trim: true,
+      maxlength: 160,
+      default: '',
     },
     venueImageId: {
       type: Schema.Types.ObjectId,

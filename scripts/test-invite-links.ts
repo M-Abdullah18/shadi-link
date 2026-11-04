@@ -154,6 +154,7 @@ async function runTests() {
           type: 'barat',
           startsAt: new Date('2026-12-25T18:00:00+05:00'),
           venueName: 'PC Hotel Lahore',
+          venueAddress: 'Canal Bank Road, Lahore',
           venueImageId: '607f1f77bcf86cd799439099',
           mapUrl: 'https://maps.google.com/?q=PC+Lahore',
         },
@@ -257,6 +258,7 @@ async function runTests() {
       resPublic.headers.get('x-robots-tag') === 'noindex, nofollow',
       'Response header contains X-Robots-Tag: noindex, nofollow'
     );
+    assert(publicBody.events?.[0]?.venueAddress === 'Canal Bank Road, Lahore', 'Public payload returns venueAddress');
 
     // Assert NO private fields present
     assert(publicBody._id === undefined, 'Public payload DOES NOT contain _id');

@@ -290,6 +290,7 @@ export function createPublicInvitesRouter(): Router {
         type: e.type,
         startsAt: new Date(e.startsAt).toISOString(),
         venueName: e.venueName,
+        venueAddress: e.venueAddress || '',
         venueImageUrl: e.venueImageId ? `/api/images/${e.venueImageId}` : null,
         mapUrl: e.mapUrl,
       }));

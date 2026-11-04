@@ -81,6 +81,7 @@ export const WeddingFormPage: React.FC = () => {
     date: string; // YYYY-MM-DD
     time: string; // HH:mm
     venueName: string;
+    venueAddress?: string;
     venueImageId?: string | null;
     venueImagePreview?: string | null;
     mapUrl: string;
@@ -144,6 +145,7 @@ export const WeddingFormPage: React.FC = () => {
               date: pkDateStr,
               time: pkTimeStr,
               venueName: e.venueName,
+              venueAddress: e.venueAddress || '',
               venueImageId: e.venueImageId,
               venueImagePreview: e.venueImageId ? `/api/images/${e.venueImageId}` : null,
               mapUrl: e.mapUrl,
@@ -218,6 +220,7 @@ export const WeddingFormPage: React.FC = () => {
       date: '',
       time: '20:00',
       venueName: '',
+      venueAddress: '',
       mapUrl: '',
       venueImageId: null,
       venueImagePreview: null,
@@ -348,6 +351,7 @@ export const WeddingFormPage: React.FC = () => {
           type: e.type,
           startsAt,
           venueName: e.venueName.trim(),
+          venueAddress: (e.venueAddress || '').trim(),
           venueImageId: e.venueImageId || null,
           mapUrl: e.mapUrl.trim(),
         };
@@ -801,9 +805,32 @@ export const WeddingFormPage: React.FC = () => {
                               maxLength={100}
                               value={evt.venueName}
                               onChange={(e) => updateEventField(evt.id, { venueName: e.target.value })}
-                              placeholder={isUrdu ? 'مثلاً: رائل پام گرینڈ ہال، کینال روڈ لاہور' : 'e.g. Royal Palm Grand Ballroom, Canal Road, Lahore'}
+                              placeholder={isUrdu ? 'مثلاً: رائل پام گرینڈ ہال' : 'e.g. Royal Palm Grand Ballroom'}
                               className="w-full min-h-[48px] h-12 px-4 rounded-xl bg-surface border border-border focus:border-primary text-sm text-content outline-hidden"
                             />
+                          </div>
+
+                          {/* Venue address (optional) */}
+                          <div className="space-y-1 sm:col-span-2">
+                            <label className={`block text-xs font-bold text-content ${isUrdu ? 'font-urdu-body' : ''}`}>
+                              {isUrdu ? 'مقام کا مکمل پتہ (اختیاری)' : 'Venue address (optional)'}
+                            </label>
+                            <input
+                              type="text"
+                              maxLength={160}
+                              value={evt.venueAddress || ''}
+                              onChange={(e) => updateEventField(evt.id, { venueAddress: e.target.value })}
+                              placeholder={isUrdu ? 'مثلاً: کینال بینک روڈ، بالمقابل پنجاب یونیورسٹی، لاہور' : 'e.g. Canal Bank Road, Opposite Punjab University, Lahore'}
+                              className="w-full min-h-[48px] h-12 px-4 rounded-xl bg-surface border border-border focus:border-primary text-sm text-content outline-hidden"
+                            />
+                            <p className={`text-[11px] text-content-muted italic flex items-center gap-1 ${isUrdu ? 'font-urdu-body' : ''}`}>
+                              <Info className="w-3 h-3 text-accent shrink-0" />
+                              <span>
+                                {isUrdu
+                                  ? 'دعوت نامے پر مقام کے نام کے نیچے دکھایا جائے گا'
+                                  : 'Shown under the venue name on the invitation'}
+                              </span>
+                            </p>
                           </div>
 
                           {/* 4. Venue image (upload with preview, replace & remove; resized to 1280px & ~300KB) */}

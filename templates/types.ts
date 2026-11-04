@@ -22,6 +22,7 @@ export interface TemplateEvent {
   venueNameUr?: string;
   venueAddress: string;
   venueAddressUr?: string;
+  venueImageUrl?: string | null;
   city: string;
   cityUr?: string;
   googleMapsUrl?: string;

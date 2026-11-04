@@ -11,6 +11,7 @@ export interface PublicInvitationEvent {
   type: 'mehndi' | 'nikah' | 'barat' | 'shaadi' | 'walima';
   startsAt: string; // ISO string
   venueName: string;
+  venueAddress?: string;
   venueImageUrl: string | null;
   mapUrl: string;
 }

@@ -191,7 +191,7 @@ export const ChandniRaatTemplate: React.FC<TemplateComponentProps> = ({
                   </div>
                   <div className="flex items-center gap-2 sm:col-span-2">
                     <MapPin className="w-4 h-4 text-[#E8C46A] shrink-0" />
-                    <span>{isUrdu && evt.venueAddressUr ? evt.venueAddressUr : `${evt.venueName}, ${evt.venueAddress}`}</span>
+                    <span>{isUrdu && evt.venueAddressUr ? evt.venueAddressUr : (evt.venueAddress ? `${evt.venueName}, ${evt.venueAddress}` : evt.venueName)}</span>
                   </div>
                   {evt.dressCode && (
                     <div className="sm:col-span-2 pt-2 border-t border-[#E8C46A]/20 text-[11px] text-[#E8C46A]/90 italic">

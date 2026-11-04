@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, Edit, Globe, Loader2, AlertCircle, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Edit, Loader2, AlertCircle } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { checkAdminAuth } from '../api/auth';
 import { getWedding, WeddingRecord } from '../api/weddings';
 import { getTemplate } from '../../templates';
-import { TemplateWeddingData, TemplateEvent } from '../../templates/types';
-import { formatParentNames, formatEventTypeName } from '../utils/formatters';
+import { PublicInvitationData } from '../api/invites';
+import { buildTemplateData } from '../utils/invitationData';
 
 export const WeddingPreviewPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -95,89 +95,26 @@ export const WeddingPreviewPage: React.FC = () => {
 
   const TemplateComponent = template.component;
 
-  // Format Urdu and English dates and times in Pakistan time
-  const mappedEvents: TemplateEvent[] = (wedding.events || []).map((e, index) => {
-    const startsAtDate = new Date(e.startsAt);
-
-    // English formatting in Asia/Karachi
-    const dateEn = new Intl.DateTimeFormat('en-PK', {
-      timeZone: 'Asia/Karachi',
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    }).format(startsAtDate);
-
-    const timeEn = new Intl.DateTimeFormat('en-PK', {
-      timeZone: 'Asia/Karachi',
-      hour: 'numeric',
-      minute: '2-digit',
-      hour12: true,
-    }).format(startsAtDate) + ' PKT';
-
-    // Urdu formatting in Asia/Karachi
-    const dateUr = new Intl.DateTimeFormat('ur-PK', {
-      timeZone: 'Asia/Karachi',
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    }).format(startsAtDate);
-
-    const timeUr = new Intl.DateTimeFormat('ur-PK', {
-      timeZone: 'Asia/Karachi',
-      hour: 'numeric',
-      minute: '2-digit',
-      hour12: true,
-    }).format(startsAtDate);
-
-    return {
-      id: `evt-${index}`,
-      name: formatEventTypeName(e.type, 'en'),
-      nameUr: formatEventTypeName(e.type, 'ur'),
-      date: dateEn,
-      dateUr: dateUr,
-      time: timeEn,
-      timeUr: timeUr,
-      venueName: e.venueName,
-      venueNameUr: e.venueName,
-      venueAddress: e.venueName,
-      venueAddressUr: e.venueName,
-      city: 'Pakistan',
-      cityUr: 'پاکستان',
-      googleMapsUrl: e.mapUrl,
-      startsAt: e.startsAt,
-    };
-  });
-
-  // Target countdown date = first event date or wedding expiresAt
-  const countdownTarget =
-    wedding.events && wedding.events.length > 0 && wedding.events[0]?.startsAt
-      ? wedding.events[0].startsAt
-      : wedding.expiresAt;
-
-  // Transform to TemplateWeddingData using the shared parent names helper
-  const templateData: TemplateWeddingData = {
-    id: wedding.id || (wedding as any)._id,
-    designCode: template.code,
+  // Convert admin wedding record to PublicInvitationData and call buildTemplateData for 100% parity
+  const publicInvData: PublicInvitationData = {
+    groomName: wedding.groomName,
+    groomFatherName: wedding.groomFatherName,
+    brideName: wedding.brideName,
+    brideFatherName: wedding.brideFatherName,
+    language: wedding.language || 'en',
     designSlug: wedding.designSlug,
-    coupleNames: {
-      groom: wedding.groomName,
-      groomUr: wedding.groomName,
-      bride: wedding.brideName,
-      brideUr: wedding.brideName,
-    },
-    parentsNames: {
-      groomParents: formatParentNames(wedding.groomFatherName, 'en'),
-      groomParentsUr: formatParentNames(wedding.groomFatherName, 'ur'),
-      brideParents: formatParentNames(wedding.brideFatherName, 'en'),
-      brideParentsUr: formatParentNames(wedding.brideFatherName, 'ur'),
-    },
-    weddingDate: countdownTarget,
-    events: mappedEvents,
-    customMessage: 'Together with their families, request the honor of your presence.',
-    customMessageUr: 'ہم اپنے اہل خانہ کے ہمراہ آپ کو شادی کی پرمسرت تقریب میں شرکت کی دلی دعوت دیتے ہیں۔',
+    guestLabel: previewLang === 'ur' ? 'محترم مہمان' : 'Respected Guest',
+    events: (wedding.events || []).map((e) => ({
+      type: e.type,
+      startsAt: typeof e.startsAt === 'string' ? e.startsAt : new Date(e.startsAt).toISOString(),
+      venueName: e.venueName,
+      venueAddress: e.venueAddress || '',
+      venueImageUrl: e.venueImageId ? `/api/images/${e.venueImageId}` : null,
+      mapUrl: e.mapUrl,
+    })),
   };
+
+  const templateData = buildTemplateData(publicInvData, template.code);
 
   return (
     <div className="relative min-h-screen bg-canvas">
