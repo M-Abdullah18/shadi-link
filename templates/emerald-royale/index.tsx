@@ -364,7 +364,7 @@ export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data, 
   // Venue section logic
   const uniqueVenues = useMemo(() => {
     if (!eventsList || eventsList.length === 0) return [];
-    const map = new Map<string, { venueName: string; venueAddress?: string; mapsUrl?: string; eventName: string }>();
+    const map = new Map<string, { venueName: string; venueAddress?: string; mapsUrl?: string; eventName: string; venueImageUrl?: string | null }>();
 
     eventsList.forEach((e) => {
       const key = `${e.venueName}_${e.venueAddress || ''}`;
@@ -374,6 +374,7 @@ export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data, 
           venueAddress: isUrdu && e.venueAddressUr ? e.venueAddressUr : e.venueAddress,
           mapsUrl: e.googleMapsUrl,
           eventName: isUrdu && e.nameUr ? e.nameUr : e.name,
+          venueImageUrl: e.venueImageUrl,
         });
       }
     });
@@ -632,7 +633,7 @@ export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data, 
               {t.ourVenue} <span>{t.venue}</span>
             </h2>
 
-            <img src={ASSETS.venueIllustration} alt="Venue Illustration" className="venue-illustration" />
+            <img src={uniqueVenues[0]?.venueImageUrl || ASSETS.venueIllustration} alt="Venue Illustration" className="venue-illustration" />
 
             {isSingleVenue ? (
               <div className="venue-block">
