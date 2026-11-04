@@ -6,6 +6,7 @@ import { pingDb } from './db.js';
 import { createPublicImageRouter, createAdminImageRouter } from './routes/images.js';
 import { createAdminWeddingsRouter } from './routes/weddings.js';
 import { createAdminDesignsRouter } from './routes/designs.js';
+import { createAdminInvitesRouter, createPublicInvitesRouter } from './routes/invites.js';
 
 /**
  * Creates and configures the Express API application with all security middleware,
@@ -56,11 +57,17 @@ export function createApp(authState: AdminAuthState): Express {
   // Mount Public image route (/api/images/:id)
   apiRouter.use('/images', createPublicImageRouter());
 
+  // Mount Public Invitation routes (/api/public/invitations/:token)
+  apiRouter.use('/public', createPublicInvitesRouter());
+
   // Mount Admin Authentication routes (/api/admin/login, /api/admin/logout, /api/admin/me)
   apiRouter.use('/admin', createAdminAuthRouter());
 
   // Mount Admin Image routes (/api/admin/images)
   apiRouter.use('/admin/images', createAdminImageRouter());
+
+  // Mount Admin Invitation Link routes (/api/admin/weddings/:id/invite-link...) BEFORE standard wedding CRUD
+  apiRouter.use('/admin/weddings', createAdminInvitesRouter());
 
   // Mount Admin Wedding CRUD routes (/api/admin/weddings)
   apiRouter.use('/admin/weddings', createAdminWeddingsRouter());

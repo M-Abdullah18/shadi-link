@@ -1,42 +1,215 @@
-import React from 'react';
-import { useParams, Link } from 'react-router-dom';
-import { HeartHandshake, ArrowLeft } from 'lucide-react';
-import { useLanguage } from '../context/LanguageContext';
+import React, { useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { Loader2, AlertCircle, HeartHandshake, RefreshCw } from 'lucide-react';
+import { fetchPublicInvitation, PublicInvitationData } from '../api/invites';
+import { buildTemplateData } from '../utils/invitationData';
+import { getTemplate } from '../../templates';
 
 export const PublicInvitationPage: React.FC = () => {
   const { token } = useParams<{ token: string }>();
-  const { isUrdu } = useLanguage();
+
+  const [loading, setLoading] = useState(true);
+  const [result, setResult] = useState<
+    | { kind: 'ok'; data: PublicInvitationData }
+    | { kind: 'invalid'; message: string }
+    | { kind: 'unavailable'; message: string }
+    | { kind: 'not_configured'; message: string }
+    | { kind: 'error'; message: string }
+    | null
+  >(null);
+
+  const loadInvitation = async () => {
+    if (!token) {
+      setResult({ kind: 'invalid', message: 'No invitation token provided.' });
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    const res = await fetchPublicInvitation(token);
+    setResult(res);
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    loadInvitation();
+  }, [token]);
+
+  // Handle document title, robots meta, and html dir/lang attributes
+  useEffect(() => {
+    const originalTitle = document.title;
+    const originalDir = document.documentElement.dir;
+    const originalLang = document.documentElement.lang;
+
+    // Ensure noindex, nofollow meta tag is present
+    let metaRobots = document.querySelector('meta[name="robots"]');
+    let createdMeta = false;
+    if (!metaRobots) {
+      metaRobots = document.createElement('meta');
+      metaRobots.setAttribute('name', 'robots');
+      metaRobots.setAttribute('content', 'noindex, nofollow');
+      document.head.appendChild(metaRobots);
+      createdMeta = true;
+    } else {
+      metaRobots.setAttribute('content', 'noindex, nofollow');
+    }
+
+    if (result?.kind === 'ok' && result.data) {
+      const { groomName, brideName, language } = result.data;
+      document.title = `${groomName} & ${brideName}`;
+      document.documentElement.dir = language === 'ur' ? 'rtl' : 'ltr';
+      document.documentElement.lang = language || 'en';
+    }
+
+    return () => {
+      document.title = originalTitle;
+      document.documentElement.dir = originalDir;
+      document.documentElement.lang = originalLang;
+      if (createdMeta && metaRobots && metaRobots.parentNode) {
+        metaRobots.parentNode.removeChild(metaRobots);
+      }
+    };
+  }, [result]);
+
+  // Loading State
+  if (loading) {
+    return (
+      <div className="min-h-screen w-full flex items-center justify-center bg-[#FAF9F6] text-[#2C3E35] p-6">
+        <div className="flex flex-col items-center text-center gap-4 max-w-sm">
+          <div className="w-14 h-14 rounded-full bg-[#1B4D3E]/10 border border-[#C5A059]/40 flex items-center justify-center text-[#1B4D3E] shadow-sm">
+            <Loader2 className="w-7 h-7 animate-spin text-[#C5A059]" />
+          </div>
+          <div>
+            <h2 className="text-lg font-serif font-bold text-[#1B4D3E] mb-1">
+              Loading Invitation...
+            </h2>
+            <p className="text-xs text-[#2C3E35]/70 font-urdu-body">
+              دعوت نامہ لوڈ ہو رہا ہے...
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 404 Invalid Link State
+  if (result?.kind === 'invalid') {
+    return (
+      <div className="min-h-screen w-full flex items-center justify-center bg-[#FAF9F6] text-[#2C3E35] p-6">
+        <div className="max-w-md w-full bg-white border border-[#E5E0D8] rounded-2xl p-8 text-center shadow-md">
+          <div className="w-14 h-14 rounded-full bg-[#C5A059]/10 border border-[#C5A059]/30 flex items-center justify-center mx-auto mb-4 text-[#C5A059]">
+            <AlertCircle className="w-7 h-7" />
+          </div>
+          <h1 className="text-xl font-bold font-serif text-[#1B4D3E] mb-2">
+            Link Invalid
+          </h1>
+          <p className="text-sm font-urdu-heading text-[#1B4D3E] mb-3">
+            یہ دعوتی لنک درست نہیں ہے۔
+          </p>
+          <p className="text-xs text-[#2C3E35]/70 leading-relaxed">
+            Please check the invitation link you received or contact the host for an updated link.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // 410 Link Unavailable / Expired / Revoked
+  if (result?.kind === 'unavailable') {
+    return (
+      <div className="min-h-screen w-full flex items-center justify-center bg-[#FAF9F6] text-[#2C3E35] p-6">
+        <div className="max-w-md w-full bg-white border border-[#E5E0D8] rounded-2xl p-8 text-center shadow-md">
+          <div className="w-14 h-14 rounded-full bg-[#1B4D3E]/10 border border-[#C5A059]/30 flex items-center justify-center mx-auto mb-4 text-[#1B4D3E]">
+            <HeartHandshake className="w-7 h-7 text-[#C5A059]" />
+          </div>
+          <h1 className="text-xl font-bold font-serif text-[#1B4D3E] mb-2">
+            Invitation Unavailable
+          </h1>
+          <p className="text-sm font-urdu-heading text-[#1B4D3E] mb-3">
+            یہ دعوت نامہ اب دستیاب نہیں ہے۔
+          </p>
+          <p className="text-xs text-[#2C3E35]/70 leading-relaxed">
+            This invitation link has expired or is no longer active.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // 503 Service Not Configured
+  if (result?.kind === 'not_configured') {
+    return (
+      <div className="min-h-screen w-full flex items-center justify-center bg-[#FAF9F6] text-[#2C3E35] p-6">
+        <div className="max-w-md w-full bg-white border border-[#E5E0D8] rounded-2xl p-8 text-center shadow-md">
+          <div className="w-14 h-14 rounded-full bg-amber-50 border border-amber-300 flex items-center justify-center mx-auto mb-4 text-amber-600">
+            <AlertCircle className="w-7 h-7" />
+          </div>
+          <h1 className="text-xl font-bold font-serif text-[#1B4D3E] mb-2">
+            Service Temporarily Unavailable
+          </h1>
+          <p className="text-sm font-urdu-heading text-[#1B4D3E] mb-3">
+            دعوت نامہ سروس فی الوقت دستیاب نہیں ہے۔
+          </p>
+          <p className="text-xs text-[#2C3E35]/70 leading-relaxed">
+            The invitation service configuration is missing. Please contact the administrator.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // Network / Server Error State with Retry
+  if (result?.kind === 'error' || !result || result.kind !== 'ok') {
+    return (
+      <div className="min-h-screen w-full flex items-center justify-center bg-[#FAF9F6] text-[#2C3E35] p-6">
+        <div className="max-w-md w-full bg-white border border-[#E5E0D8] rounded-2xl p-8 text-center shadow-md">
+          <div className="w-14 h-14 rounded-full bg-red-50 border border-red-200 flex items-center justify-center mx-auto mb-4 text-red-600">
+            <AlertCircle className="w-7 h-7" />
+          </div>
+          <h1 className="text-xl font-bold font-serif text-[#1B4D3E] mb-2">
+            Connection Error
+          </h1>
+          <p className="text-sm font-urdu-heading text-[#1B4D3E] mb-3">
+            دعوت نامہ لوڈ نہیں ہو سکا۔
+          </p>
+          <p className="text-xs text-[#2C3E35]/70 leading-relaxed mb-6">
+            Unable to connect. Please check your internet connection and try again.
+          </p>
+          <button
+            onClick={loadInvitation}
+            className="min-h-[44px] px-6 rounded-xl bg-[#1B4D3E] hover:bg-[#153e32] text-white text-xs font-semibold shadow-sm inline-flex items-center gap-2 transition-colors cursor-pointer"
+          >
+            <RefreshCw className="w-4 h-4" />
+            <span>Try Again / دوبارہ کوشش</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // Success State: Render Template
+  const invitation = result.data;
+  const template = getTemplate(invitation.designSlug) || getTemplate('emerald-royale');
+
+  if (!template) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6 bg-[#FAF9F6]">
+        <p className="text-sm text-content-muted">Template not found for design: {invitation.designSlug}</p>
+      </div>
+    );
+  }
+
+  const TemplateComponent = template.component;
+  const templateData = buildTemplateData(invitation, template.code);
 
   return (
-    <div className="min-h-[75vh] flex items-center justify-center px-4 py-16 bg-canvas">
-      <div className="max-w-md w-full bg-surface border border-border rounded-2xl p-8 sm:p-10 shadow-card text-center">
-        <div className="w-14 h-14 rounded-full bg-primary-subtle border border-accent/40 flex items-center justify-center mx-auto mb-4 text-primary shadow-sm">
-          <HeartHandshake className="w-7 h-7" />
-        </div>
-        <span className="text-xs font-semibold px-3.5 py-1 rounded-full bg-accent-subtle text-accent-hover border border-accent/30 inline-block mb-3">
-          <span className={isUrdu ? 'font-urdu-body' : ''}>
-            {isUrdu ? 'مرحلہ ۴ پریویو' : 'Step 4 Preview'}
-          </span>
-        </span>
-        <h1 className={`text-2xl font-bold text-content mt-2 mb-2 ${isUrdu ? 'font-urdu-heading text-primary' : 'font-serif'}`}>
-          {isUrdu ? 'عوامی دعوت نامہ' : 'Public Wedding Invitation'}
-        </h1>
-        <p className={`text-xs sm:text-sm text-content-muted mb-6 font-normal leading-relaxed ${isUrdu ? 'font-urdu-body' : 'font-sans'}`}>
-          {isUrdu
-            ? 'ٹوکن کی توثیق اور مہمان کے مخصوص نام/تقریبات کا دعوت نامہ مرحلہ ۴ میں فعال ہوگا۔'
-            : 'Personal and common token verification with 24-hour post-event expiry will be wired in Step 4.'}
-        </p>
-        <div className="p-3 rounded-xl bg-canvas-subtle border border-border font-mono text-xs text-primary mb-6 break-all">
-          Token: {token || 'sample-token'}
-        </div>
-        <Link
-          to="/"
-          className="min-h-[48px] h-12 inline-flex items-center justify-center gap-2 px-6 rounded-xl bg-primary hover:bg-primary-hover text-primary-content font-medium text-sm shadow-sm transition-all active:scale-95 w-full sm:w-auto"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span className={isUrdu ? 'font-urdu-body' : ''}>{isUrdu ? 'مرکزی صفحہ پر جائیں' : 'Back to Home'}</span>
-        </Link>
-      </div>
+    <div className="w-full min-h-screen bg-canvas">
+      <TemplateComponent
+        data={templateData}
+        language={invitation.language || 'en'}
+        guestName={invitation.guestLabel}
+        isCommonLink={true}
+      />
     </div>
   );
 };

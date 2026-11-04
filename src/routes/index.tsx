@@ -13,6 +13,11 @@ import { DesignDemoPage } from '../pages/DesignDemoPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 
 export const router = createBrowserRouter([
+  // Top-level invitation page rendered OUTSIDE AppLayout (no Navbar, Footer, or Language Modal)
+  {
+    path: '/i/:token',
+    element: <PublicInvitationPage />,
+  },
   {
     path: '/',
     element: <AppLayout />,
@@ -48,10 +53,6 @@ export const router = createBrowserRouter([
       {
         path: 'demo/:designSlug',
         element: <DesignDemoPage />,
-      },
-      {
-        path: 'i/:token',
-        element: <PublicInvitationPage />,
       },
       {
         path: 'host/:token',

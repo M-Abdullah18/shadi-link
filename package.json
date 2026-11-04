@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test:auth": "tsx scripts/test-admin-auth.ts"
+    "test:auth": "tsx scripts/test-admin-auth.ts",
+    "test:invite": "tsx scripts/test-invite-links.ts"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

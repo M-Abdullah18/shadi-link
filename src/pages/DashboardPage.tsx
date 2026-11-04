@@ -13,10 +13,12 @@ import {
   Sparkles,
   CheckCircle2,
   X,
+  Link as LinkIcon,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { checkAdminAuth, logoutAdmin } from '../api/auth';
 import { listWeddings, deleteWedding, WeddingSummary, DatabaseUnavailableError } from '../api/weddings';
+import { InviteLinkDialog } from '../components/InviteLinkDialog';
 
 export const DashboardPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
@@ -29,6 +31,9 @@ export const DashboardPage: React.FC = () => {
   const [deletingName, setDeletingName] = useState<string>('');
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  // Invite Link modal state
+  const [activeLinkWedding, setActiveLinkWedding] = useState<{ id: string; title: string; isReady: boolean } | null>(null);
 
   const { isUrdu } = useLanguage();
   const navigate = useNavigate();
@@ -159,7 +164,7 @@ export const DashboardPage: React.FC = () => {
         <button
           onClick={handleLogout}
           disabled={loggingOut}
-          className="min-h-[48px] h-12 px-5 rounded-xl bg-surface hover:bg-canvas-subtle border border-border text-content hover:text-error text-sm font-medium shadow-card transition-all active:scale-95 flex items-center gap-2"
+          className="min-h-[48px] h-12 px-5 rounded-xl bg-surface hover:bg-canvas-subtle border border-border text-content hover:text-error text-sm font-medium shadow-card transition-all active:scale-95 flex items-center gap-2 cursor-pointer"
         >
           {loggingOut ? (
             <Loader2 className="w-4 h-4 animate-spin text-content-muted" />
@@ -282,12 +287,23 @@ export const DashboardPage: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Right: Actions (Edit, Preview, Delete) */}
-                  <div className="flex items-center gap-2 pt-2 md:pt-0 border-t md:border-t-0 border-border">
+                  {/* Right: Actions (Invite Link, Preview, Edit, Delete) */}
+                  <div className="flex flex-wrap items-center gap-2 pt-2 md:pt-0 border-t md:border-t-0 border-border">
+                    {/* Invitation Link Button */}
+                    <button
+                      type="button"
+                      onClick={() => setActiveLinkWedding({ id: w.id, title: w.displayTitle, isReady })}
+                      className="min-h-[44px] h-11 px-3.5 rounded-xl bg-surface hover:bg-canvas-subtle border border-border text-primary text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
+                      title={isUrdu ? 'دعوتی لنک' : 'Invitation Link'}
+                    >
+                      <LinkIcon className="w-4 h-4 text-accent" />
+                      <span className={isUrdu ? 'font-urdu-body' : ''}>{isUrdu ? 'دعوتی لنک' : 'Invitation Link'}</span>
+                    </button>
+
                     {/* Preview Button */}
                     <Link
                       to={`/admin/weddings/${w.id}/preview`}
-                      className="min-h-[44px] h-11 px-4 rounded-xl bg-surface hover:bg-canvas-subtle border border-border text-primary text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-all active:scale-95"
+                      className="min-h-[44px] h-11 px-3.5 rounded-xl bg-surface hover:bg-canvas-subtle border border-border text-primary text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-all active:scale-95"
                       title={isUrdu ? 'ڈیمو دیکھیں' : 'Preview'}
                     >
                       <Eye className="w-4 h-4 text-accent" />
@@ -297,7 +313,7 @@ export const DashboardPage: React.FC = () => {
                     {/* Edit Button */}
                     <Link
                       to={`/admin/weddings/${w.id}/edit`}
-                      className="min-h-[44px] h-11 px-4 rounded-xl bg-surface hover:bg-canvas-subtle border border-border text-content text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-all active:scale-95"
+                      className="min-h-[44px] h-11 px-3.5 rounded-xl bg-surface hover:bg-canvas-subtle border border-border text-content text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-all active:scale-95"
                       title={isUrdu ? 'ترمیم کریں' : 'Edit'}
                     >
                       <Edit className="w-4 h-4 text-accent" />
@@ -321,6 +337,16 @@ export const DashboardPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Invite Link Modal */}
+      {activeLinkWedding && (
+        <InviteLinkDialog
+          weddingId={activeLinkWedding.id}
+          weddingTitle={activeLinkWedding.title}
+          isReady={activeLinkWedding.isReady}
+          onClose={() => setActiveLinkWedding(null)}
+        />
+      )}
 
       {/* Delete Confirmation Modal */}
       {deletingId && (
@@ -359,7 +385,7 @@ export const DashboardPage: React.FC = () => {
                 type="button"
                 onClick={() => setDeletingId(null)}
                 disabled={isDeleting}
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-canvas hover:bg-canvas-subtle border border-border text-xs font-semibold text-content transition-colors"
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-canvas hover:bg-canvas-subtle border border-border text-xs font-semibold text-content transition-colors cursor-pointer"
               >
                 {isUrdu ? 'منسوخ کریں' : 'Cancel'}
               </button>
@@ -367,7 +393,7 @@ export const DashboardPage: React.FC = () => {
                 type="button"
                 onClick={handleDelete}
                 disabled={isDeleting}
-                className="min-h-[44px] px-5 py-2 rounded-xl bg-error hover:bg-error-hover text-white text-xs font-semibold shadow-sm flex items-center gap-1.5 transition-colors"
+                className="min-h-[44px] px-5 py-2 rounded-xl bg-error hover:bg-error-hover text-white text-xs font-semibold shadow-sm flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 {isDeleting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>{isUrdu ? 'ہاں، حذف کریں' : 'Yes, Delete'}</span>
@@ -379,3 +405,4 @@ export const DashboardPage: React.FC = () => {
     </div>
   );
 };
+

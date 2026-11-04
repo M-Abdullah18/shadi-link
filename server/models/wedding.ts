@@ -175,6 +175,9 @@ export interface IWedding extends Document {
   expiresAt: Date;
   status: 'draft' | 'ready';
   ownerId: string;
+  inviteLinkEnabled: boolean;
+  inviteLinkVersion: number;
+  inviteTokenHash: string | null;
   createdAt: Date;
   updatedAt: Date;
   displayTitle: string;
@@ -258,6 +261,19 @@ const WeddingSchema = new Schema<IWedding>(
       type: String,
       required: true,
       trim: true,
+    },
+    inviteLinkEnabled: {
+      type: Boolean,
+      default: false,
+    },
+    inviteLinkVersion: {
+      type: Number,
+      default: 1,
+    },
+    inviteTokenHash: {
+      type: String,
+      default: null,
+      index: { sparse: true },
     },
   },
   {
