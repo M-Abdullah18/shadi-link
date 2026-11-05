@@ -85,6 +85,7 @@ export function createAdminWeddingsRouter(): Router {
         language: data.language,
         designSlug: data.designSlug,
         events: data.events,
+        schedule: data.schedule,
         expiresAt,
         status,
         ownerId,
@@ -175,6 +176,7 @@ export function createAdminWeddingsRouter(): Router {
       existing.language = data.language;
       existing.designSlug = data.designSlug;
       existing.events = data.events as any;
+      existing.schedule = data.schedule as any;
       existing.expiresAt = expiresAt;
       existing.status = status;
 

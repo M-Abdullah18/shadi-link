@@ -41,6 +41,8 @@ export interface TemplateWeddingData {
     bride: string;
     brideUr?: string;
   };
+  groomFatherName?: string;
+  brideFatherName?: string;
   parentsNames?: {
     groomParents?: string;
     groomParentsUr?: string;
@@ -49,6 +51,7 @@ export interface TemplateWeddingData {
   };
   weddingDate: string; // ISO date or formatted for countdown
   events: TemplateEvent[];
+  schedule?: { title: string; time: string }[];
   customMessage?: string;
   customMessageUr?: string;
 }

@@ -25,6 +25,7 @@ export interface PublicInvitationData {
   designSlug: string;
   guestLabel: string;
   events: PublicInvitationEvent[];
+  schedule?: { title: string; time: string }[];
 }
 
 export type PublicInvitationResult =

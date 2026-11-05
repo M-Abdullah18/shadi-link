@@ -159,6 +159,10 @@ async function runTests() {
           mapUrl: 'https://maps.google.com/?q=PC+Lahore',
         },
       ],
+      schedule: [
+        { title: 'Dinner', time: '21:00' },
+        { title: 'Nikah', time: '18:00' },
+      ],
     });
 
     mockWeddings.set(draftWeddingId, {
@@ -259,6 +263,9 @@ async function runTests() {
       'Response header contains X-Robots-Tag: noindex, nofollow'
     );
     assert(publicBody.events?.[0]?.venueAddress === 'Canal Bank Road, Lahore', 'Public payload returns venueAddress');
+    assert(Array.isArray(publicBody.schedule) && publicBody.schedule.length === 2, 'Public payload returns schedule array');
+    assert(publicBody.schedule?.[0]?.title === 'Nikah' && publicBody.schedule?.[0]?.time === '18:00', 'Schedule item 1 is sorted (18:00 Nikah)');
+    assert(publicBody.schedule?.[1]?.title === 'Dinner' && publicBody.schedule?.[1]?.time === '21:00', 'Schedule item 2 is sorted (21:00 Dinner)');
 
     // Assert NO private fields present
     assert(publicBody._id === undefined, 'Public payload DOES NOT contain _id');
@@ -351,6 +358,31 @@ async function runTests() {
 
     // Restore secret
     process.env.INVITE_LINK_SECRET = originalSecret;
+
+    // ------------------------------------------------------------------
+    // Test 11: Schedule Validation Rejects Invalid Time / Empty Title
+    // ------------------------------------------------------------------
+    console.log('\n--- Test 11: Schedule Validation ---');
+    const invalidScheduleRes = await fetch(`${baseUrl}/api/admin/weddings`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: adminCookie,
+      },
+      body: JSON.stringify({
+        groomName: 'TestGroom',
+        groomFatherName: 'TestGFather',
+        brideName: 'TestBride',
+        brideFatherName: 'TestBFather',
+        language: 'en',
+        designSlug: 'emerald-royale',
+        events: [],
+        schedule: [{ title: 'InvalidTime', time: '25:00' }],
+      }),
+    });
+    const invalidScheduleData = await invalidScheduleRes.json();
+    assert(invalidScheduleRes.status === 400, 'Invalid schedule time format (25:00) is rejected with 400');
+    assert(invalidScheduleData.error === 'ValidationError', 'Returns ValidationError for bad schedule time');
 
     // Clean up server
     server.close();

@@ -90,7 +90,14 @@ export const WeddingFormPage: React.FC = () => {
     isExpanded: boolean;
   }
 
+  interface LocalScheduleItem {
+    id: string;
+    title: string;
+    time: string; // HH:mm
+  }
+
   const [events, setEvents] = useState<LocalEventItem[]>([]);
+  const [scheduleItems, setScheduleItems] = useState<LocalScheduleItem[]>([]);
   const [showAddFunctionPicker, setShowAddFunctionPicker] = useState(false);
 
   // Section 3: Design & Language
@@ -154,6 +161,16 @@ export const WeddingFormPage: React.FC = () => {
           });
 
           setEvents(mappedEvents);
+
+          const mappedSchedule: LocalScheduleItem[] = (wedding.schedule || [])
+            .map((s, index) => ({
+              id: `sch-${index}-${Date.now()}`,
+              title: s.title || '',
+              time: s.time || '20:00',
+            }))
+            .sort((a, b) => a.time.localeCompare(b.time));
+
+          setScheduleItems(mappedSchedule);
         }
       } catch (err: any) {
         if (isMounted) {
@@ -234,6 +251,28 @@ export const WeddingFormPage: React.FC = () => {
   const handleRemoveFunction = (eventId: string) => {
     markDirty();
     setEvents((prev) => prev.filter((e) => e.id !== eventId));
+  };
+
+  // Schedule Item Handlers
+  const handleAddScheduleItem = () => {
+    if (scheduleItems.length >= 10) return;
+    markDirty();
+    setScheduleItems((prev) => [
+      ...prev,
+      { id: `sch-${Date.now()}`, title: '', time: '20:00' },
+    ]);
+  };
+
+  const handleRemoveScheduleItem = (itemId: string) => {
+    markDirty();
+    setScheduleItems((prev) => prev.filter((item) => item.id !== itemId));
+  };
+
+  const updateScheduleItem = (itemId: string, updates: Partial<LocalScheduleItem>) => {
+    markDirty();
+    setScheduleItems((prev) =>
+      prev.map((item) => (item.id === itemId ? { ...item, ...updates } : item))
+    );
   };
 
   // Update a single event field
@@ -325,6 +364,20 @@ export const WeddingFormPage: React.FC = () => {
       }
     }
 
+    for (let i = 0; i < scheduleItems.length; i++) {
+      const item = scheduleItems[i];
+      if (!item.title.trim() || !item.time.trim()) {
+        return isUrdu
+          ? 'براہ کرم تمام شیڈول آئٹمز کے لیے نام اور وقت درج کریں یا خالی آئٹمز کو ہٹا دیں۔'
+          : 'Please enter a title and time for all schedule items or remove empty ones.';
+      }
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(item.time.trim())) {
+        return isUrdu
+          ? 'براہ کرم تمام شیڈول آئٹمز کے لیے درست وقت کا انتخاب کیجیے۔'
+          : 'Please enter a valid 24-hour time (HH:MM) for all schedule items.';
+      }
+    }
+
     return null;
   };
 
@@ -357,6 +410,13 @@ export const WeddingFormPage: React.FC = () => {
         };
       });
 
+      const payloadSchedule = scheduleItems
+        .map((s) => ({
+          title: s.title.trim(),
+          time: s.time.trim(),
+        }))
+        .sort((a, b) => a.time.localeCompare(b.time));
+
       const payload: WeddingInput = {
         groomName: groomName.trim(),
         groomFatherName: groomFatherName.trim(),
@@ -365,6 +425,7 @@ export const WeddingFormPage: React.FC = () => {
         language: languageChoice,
         designSlug,
         events: payloadEvents,
+        schedule: payloadSchedule,
       };
 
       let resultRecord;
@@ -1000,6 +1061,81 @@ export const WeddingFormPage: React.FC = () => {
                       })}
                     </div>
                   </div>
+                )}
+              </div>
+
+              {/* SUB-BLOCK: SCHEDULE (OPTIONAL) */}
+              <div className="pt-6 border-t border-border/60 space-y-4">
+                <div>
+                  <h3 className={`text-sm font-bold text-content flex items-center gap-2 ${isUrdu ? 'font-urdu-heading' : ''}`}>
+                    <Clock className="w-4 h-4 text-accent shrink-0" />
+                    <span>{isUrdu ? 'شیڈول (اختیاری)' : 'Schedule (optional)'}</span>
+                  </h3>
+                  <p className={`text-xs text-content-muted mt-0.5 ${isUrdu ? 'font-urdu-body' : ''}`}>
+                    {isUrdu
+                      ? 'دعوت نامے کے شیڈول والے حصے میں دکھایا جائے گا، مثلاً نکاح، مہمانوں کی آمد، رات کا کھانا'
+                      : 'Shown in the Schedule section of the invitation, for example Nikah, Guest Arrival, Dinner'}
+                  </p>
+                </div>
+
+                {/* List of schedule rows */}
+                {scheduleItems.length > 0 && (
+                  <div className="space-y-3">
+                    {scheduleItems.map((item) => (
+                      <div key={item.id} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 p-3 rounded-xl bg-canvas border border-border">
+                        <div className="flex-1 space-y-1">
+                          <label className={`block text-[11px] font-semibold text-content-muted ${isUrdu ? 'font-urdu-body' : ''}`}>
+                            {isUrdu ? 'نام' : 'Name'}
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={60}
+                            value={item.title}
+                            onChange={(e) => updateScheduleItem(item.id, { title: e.target.value })}
+                            placeholder={isUrdu ? 'مثلاً: نکاح، مہمانوں کی آمد، کھانا' : 'e.g. Nikah, Guest Arrival, Dinner'}
+                            className="w-full min-h-[42px] h-10 px-3 rounded-lg bg-surface border border-border focus:border-primary text-xs text-content outline-hidden"
+                          />
+                        </div>
+
+                        <div className="w-full sm:w-44 space-y-1">
+                          <label className={`block text-[11px] font-semibold text-content-muted ${isUrdu ? 'font-urdu-body' : ''}`}>
+                            {isUrdu ? 'وقت' : 'Time'}
+                          </label>
+                          <input
+                            type="time"
+                            value={item.time}
+                            onChange={(e) => updateScheduleItem(item.id, { time: e.target.value })}
+                            className="w-full min-h-[42px] h-10 px-3 rounded-lg bg-surface border border-border focus:border-primary text-xs text-content outline-hidden"
+                          />
+                        </div>
+
+                        <div className="self-end sm:self-auto pt-1 sm:pt-5">
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveScheduleItem(item.id)}
+                            className="min-h-[42px] h-10 px-3 rounded-lg bg-surface border border-border hover:bg-error/10 hover:border-error/40 text-xs font-semibold text-content-muted hover:text-error flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span className={isUrdu ? 'font-urdu-body' : ''}>{isUrdu ? 'ہٹائیں' : 'Remove'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Add Schedule Item Button */}
+                {scheduleItems.length < 10 && (
+                  <button
+                    type="button"
+                    onClick={handleAddScheduleItem}
+                    className="min-h-[42px] h-10 px-4 rounded-xl bg-surface hover:bg-canvas-subtle border border-border text-primary text-xs font-bold shadow-xs flex items-center gap-2 transition-all active:scale-95 cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4 text-accent" />
+                    <span className={isUrdu ? 'font-urdu-body' : ''}>
+                      {isUrdu ? 'شیڈول آئٹم شامل کریں +' : 'Add Schedule Item +'}
+                    </span>
+                  </button>
                 )}
               </div>
             </div>

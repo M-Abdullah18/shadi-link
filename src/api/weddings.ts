@@ -15,6 +15,7 @@ export interface WeddingInput {
   language: 'en' | 'ur';
   designSlug: 'emerald-royale' | 'sea-breeze' | 'shahi-darbar' | 'chandni-raat';
   events: WeddingEventInput[];
+  schedule?: { title: string; time: string }[];
 }
 
 export interface WeddingSummary {

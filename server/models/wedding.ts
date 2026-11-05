@@ -110,6 +110,19 @@ export function formatPakistanDate(date: Date | string): string {
   }).format(d);
 }
 
+// Zod Schema for Schedule Item
+export const ScheduleItemZodSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, 'Title is required')
+    .max(60, 'Title cannot exceed 60 characters'),
+  time: z
+    .string()
+    .trim()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Time must be in 24-hour HH:MM format'),
+});
+
 // Zod Schema for Wedding Event Input
 export const WeddingEventZodSchema = z.object({
   type: z.enum(['mehndi', 'nikah', 'barat', 'shaadi', 'walima']),
@@ -144,6 +157,11 @@ export const WeddingZodSchema = z
       .array(WeddingEventZodSchema)
       .max(5, 'A wedding cannot have more than 5 events')
       .default([]),
+    schedule: z
+      .array(ScheduleItemZodSchema)
+      .max(10, 'Maximum 10 schedule items allowed')
+      .optional()
+      .default([]),
   })
   .refine(
     (data) => {
@@ -156,6 +174,11 @@ export const WeddingZodSchema = z
       path: ['events'],
     }
   );
+
+export interface IScheduleItem {
+  title: string;
+  time: string;
+}
 
 export interface IWeddingEvent {
   type: EventType;
@@ -174,6 +197,7 @@ export interface IWedding extends Document {
   language: 'en' | 'ur';
   designSlug: ValidDesignSlug;
   events: IWeddingEvent[];
+  schedule?: IScheduleItem[];
   expiresAt: Date;
   status: 'draft' | 'ready';
   ownerId: string;
@@ -226,6 +250,14 @@ const WeddingEventSchema = new Schema<IWeddingEvent>(
   { _id: true }
 );
 
+const ScheduleItemSchema = new Schema<IScheduleItem>(
+  {
+    title: { type: String, required: true, trim: true, maxlength: 60 },
+    time: { type: String, required: true, trim: true },
+  },
+  { _id: false }
+);
+
 const WeddingSchema = new Schema<IWedding>(
   {
     groomName: { type: String, required: true, trim: true, maxlength: 60 },
@@ -254,6 +286,10 @@ const WeddingSchema = new Schema<IWedding>(
           message: 'Each event type can appear at most ONCE per wedding',
         },
       ],
+      default: [],
+    },
+    schedule: {
+      type: [ScheduleItemSchema],
       default: [],
     },
     expiresAt: {

@@ -2,6 +2,19 @@ import { PublicInvitationData } from '../api/invites';
 import { TemplateWeddingData, TemplateEvent } from '../../templates/types';
 import { formatParentNames, formatEventTypeName } from './formatters';
 
+export function formatScheduleTime(time24: string): string {
+  if (!time24) return '';
+  const match = time24.trim().match(/^([01]\d|2[0-3]):([0-5]\d)$/);
+  if (!match) return time24;
+  let hours = parseInt(match[1], 10);
+  const minutes = match[2];
+  const period = hours >= 12 ? 'PM' : 'AM';
+  hours = hours % 12;
+  if (hours === 0) hours = 12;
+  const hoursStr = String(hours).padStart(2, '0');
+  return `${hoursStr}:${minutes} ${period}`;
+}
+
 export function buildTemplateData(invitation: PublicInvitationData, designCode = 'SL-TEMPLATE'): TemplateWeddingData {
   const rawEvents = [...(invitation.events || [])];
 
@@ -64,6 +77,13 @@ export function buildTemplateData(invitation: PublicInvitationData, designCode =
 
   const earliestEventStartsAt = mappedEvents[0]?.startsAt || new Date().toISOString();
 
+  const sortedSchedule = [...(invitation.schedule || [])]
+    .sort((a, b) => (a.time || '').localeCompare(b.time || ''))
+    .map((item) => ({
+      title: item.title,
+      time: formatScheduleTime(item.time),
+    }));
+
   return {
     id: 'public-invitation',
     designCode,
@@ -74,6 +94,8 @@ export function buildTemplateData(invitation: PublicInvitationData, designCode =
       bride: invitation.brideName,
       brideUr: invitation.brideName,
     },
+    groomFatherName: invitation.groomFatherName,
+    brideFatherName: invitation.brideFatherName,
     parentsNames: {
       groomParents: formatParentNames(invitation.groomFatherName, 'en'),
       groomParentsUr: formatParentNames(invitation.groomFatherName, 'ur'),
@@ -82,6 +104,7 @@ export function buildTemplateData(invitation: PublicInvitationData, designCode =
     },
     weddingDate: String(earliestEventStartsAt),
     events: mappedEvents,
+    schedule: sortedSchedule,
     customMessage: 'Together with their families, request the honor of your presence.',
     customMessageUr: 'ہم اپنے اہل خانہ کے ہمراہ آپ کو شادی کی پرمسرت تقریب میں شرکت کی دلی دعوت دیتے ہیں۔',
   };

@@ -295,6 +295,13 @@ export function createPublicInvitesRouter(): Router {
         mapUrl: e.mapUrl,
       }));
 
+      const schedule = [...(wedding.schedule || [])]
+        .sort((a, b) => (a.time || '').localeCompare(b.time || ''))
+        .map((s) => ({
+          title: s.title,
+          time: s.time,
+        }));
+
       // Return ONLY necessary fields. NEVER leak _id, ownerId, hashes, tokens, version, or timestamps.
       res.status(200).json({
         groomName: wedding.groomName,
@@ -305,6 +312,7 @@ export function createPublicInvitesRouter(): Router {
         designSlug: wedding.designSlug,
         guestLabel,
         events,
+        schedule,
       });
     } catch (error) {
       if (error instanceof InviteSecretMissingError) {
