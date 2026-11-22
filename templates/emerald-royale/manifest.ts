@@ -41,6 +41,8 @@ export const emeraldRoyaleManifest: TemplateManifest = {
       bride: 'FATIMA',
       brideUr: 'فاطمہ',
     },
+    groomFatherName: 'ARBAZ',
+    brideFatherName: 'SULTAN',
     parentsNames: {
       groomParents: 'ARBAZ',
       groomParentsUr: 'ارشد',
@@ -50,6 +52,11 @@ export const emeraldRoyaleManifest: TemplateManifest = {
     weddingDate: '2026-11-01T17:00:00+05:00',
     customMessage: 'May Allah bless this union with love and mercy, ease every path you walk together, and make your home one of comfort, patience, and gratitude.',
     customMessageUr: 'اللہ تعالی اس رشتے کو محبت اور رحمت سے نوازے، ان کی راہوں کو آسان فرمائے اور ان کے گھر کو سکون اور شکرگزاری کا گہوارہ بنائے۔',
+    schedule: [
+      { title: 'Guest Arrival', time: '04:30 PM' },
+      { title: 'Nikah', time: '05:00 PM' },
+      { title: 'Dinner', time: '08:00 PM' },
+    ],
     events: [
       {
         id: 'evt-em-walima',
@@ -65,7 +72,7 @@ export const emeraldRoyaleManifest: TemplateManifest = {
         venueAddressUr: 'میرینا فارم ہاؤس، مین رائے ونڈ روڈ، پاسکو سوسائٹی کے قریب',
         city: 'Lahore',
         cityUr: 'لاہور',
-        googleMapsUrl: 'https://maps.google.com',
+        googleMapsUrl: 'https://maps.google.com/?q=Marina+Farmhouse+Lahore',
         dressCode: 'Elegant Formal',
         dressCodeUr: 'شاندار اور باوقار لباس',
       },
