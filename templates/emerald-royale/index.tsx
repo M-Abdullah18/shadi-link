@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { TemplateComponentProps } from '../types';
+import { TemplateComponentProps, TemplateEvent } from '../types';
 import { getMainEventInfo } from '../_shared/mainEventUtils';
 import { ASSETS, SHOW_ATTIRE } from './assets';
 import emeraldCss from './emerald.css?inline';
@@ -55,14 +55,83 @@ export const EmeraldRoyaleThumbnail: React.FC<{ className?: string }> = ({ class
   );
 };
 
-interface VenueGroup {
-  venueName: string;
-  venueAddress: string;
-  googleMapsUrl: string;
-  venueImageUrl: string | null;
+function parseEventDate(event?: TemplateEvent, fallbackWeddingDate?: string): Date {
+  if (event?.startsAt) {
+    const d = new Date(event.startsAt);
+    if (!isNaN(d.getTime())) return d;
+  }
+
+  if (event?.date) {
+    const d = new Date(event.date);
+    if (!isNaN(d.getTime())) return d;
+
+    const ymdMatch = event.date.match(/(\d{4})-(\d{2})-(\d{2})/);
+    if (ymdMatch) {
+      const timeMatch = event.time?.match(/(\d{1,2}):(\d{2})/);
+      const hours = timeMatch ? timeMatch[1].padStart(2, '0') : '18';
+      const minutes = timeMatch ? timeMatch[2] : '00';
+      return new Date(`${ymdMatch[1]}-${ymdMatch[2]}-${ymdMatch[3]}T${hours}:${minutes}:00+05:00`);
+    }
+  }
+
+  if (fallbackWeddingDate) {
+    const d = new Date(fallbackWeddingDate);
+    if (!isNaN(d.getTime())) return d;
+  }
+
+  return new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 }
 
-export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data }) => {
+function formatSelectedDateInfo(dateObj: Date) {
+  const day = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Karachi',
+    day: '2-digit',
+  }).format(dateObj);
+
+  const monthUpper = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Karachi',
+    month: 'long',
+  })
+    .format(dateObj)
+    .toUpperCase();
+
+  const year = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Karachi',
+    year: 'numeric',
+  }).format(dateObj);
+
+  const weekdayEn = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Karachi',
+    weekday: 'long',
+  })
+    .format(dateObj)
+    .toUpperCase();
+
+  const timeEn = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Karachi',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  }).format(dateObj);
+
+  return {
+    date: dateObj,
+    targetTimestamp: dateObj.getTime(),
+    day,
+    monthUpper,
+    year,
+    weekdayEn,
+    timeEn,
+    footerDateStr: formatFooterDateEn(dateObj),
+  };
+}
+
+function getNavEventLabel(evt: TemplateEvent): string {
+  if (evt.name === 'Shaadi (Nikah + Barat)') return 'Shaadi';
+  return evt.name;
+}
+
+export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data, guestName }) => {
   const hostRef = useRef<HTMLDivElement>(null);
   const [portalContainer, setPortalContainer] = useState<HTMLDivElement | null>(null);
 
@@ -73,75 +142,64 @@ export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data }
   const textOverlayRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
+  const navRef = useRef<HTMLElement>(null);
 
-  const [failedVenueImages, setFailedVenueImages] = useState<Record<number, boolean>>({});
+  const [failedImageUrls, setFailedImageUrls] = useState<Record<string, boolean>>({});
 
   const mainEvent = useMemo(() => getMainEventInfo(data), [data]);
 
-  const mainMonthUpper = useMemo(
-    () =>
-      new Intl.DateTimeFormat('en-US', {
-        timeZone: 'Asia/Karachi',
-        month: 'long',
-      })
-        .format(mainEvent.date)
-        .toUpperCase(),
-    [mainEvent.date]
-  );
+  const sortedEvents = useMemo(() => {
+    const raw = [...(data.events || [])];
+    return raw.sort((a, b) => {
+      const ta = parseEventDate(a, data.weddingDate).getTime();
+      const tb = parseEventDate(b, data.weddingDate).getTime();
+      return ta - tb;
+    });
+  }, [data.events, data.weddingDate]);
 
-  const mainDayNoLeadingZero = useMemo(
-    () =>
-      new Intl.DateTimeFormat('en-US', {
-        timeZone: 'Asia/Karachi',
-        day: 'numeric',
-      }).format(mainEvent.date),
-    [mainEvent.date]
-  );
+  const defaultEventIndex = useMemo(() => {
+    if (sortedEvents.length === 0) return 0;
+    const now = Date.now();
+    const upcomingIdx = sortedEvents.findIndex(
+      (evt) => parseEventDate(evt, data.weddingDate).getTime() >= now
+    );
+    return upcomingIdx >= 0 ? upcomingIdx : sortedEvents.length - 1;
+  }, [sortedEvents, data.weddingDate]);
 
-  const finalFooterDateStr = useMemo(() => formatFooterDateEn(mainEvent.date), [mainEvent.date]);
+  const [selectedEventIndex, setSelectedEventIndex] = useState<number>(defaultEventIndex);
+
+  useEffect(() => {
+    setSelectedEventIndex(defaultEventIndex);
+  }, [defaultEventIndex]);
+
+  const activeIndex =
+    sortedEvents.length > 0 ? Math.min(Math.max(selectedEventIndex, 0), sortedEvents.length - 1) : 0;
+  const selectedEvent = sortedEvents[activeIndex];
+
+  const selectedEventInfo = useMemo(() => {
+    if (selectedEvent) {
+      return formatSelectedDateInfo(parseEventDate(selectedEvent, data.weddingDate));
+    }
+    return formatSelectedDateInfo(mainEvent.date);
+  }, [selectedEvent, data.weddingDate, mainEvent.date]);
+
+  const targetTimestampRef = useRef<number>(selectedEventInfo.targetTimestamp);
+  const countdownTickRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    targetTimestampRef.current = selectedEventInfo.targetTimestamp;
+    countdownTickRef.current?.();
+  }, [selectedEventInfo.targetTimestamp]);
 
   const groomUpper = (data.coupleNames.groom || '').toUpperCase();
   const brideUpper = (data.coupleNames.bride || '').toUpperCase();
   const groomFatherUpper = (data.groomFatherName || '').toUpperCase();
   const brideFatherUpper = (data.brideFatherName || '').toUpperCase();
-
-  // Venue grouping by venueName + googleMapsUrl in order of earliest event of each venue
-  const venueGroups = useMemo<VenueGroup[]>(() => {
-    const sortedEvents = [...(data.events || [])].sort((a, b) => {
-      const ta = a.startsAt ? new Date(a.startsAt).getTime() : 0;
-      const tb = b.startsAt ? new Date(b.startsAt).getTime() : 0;
-      return ta - tb;
-    });
-
-    const groupsMap = new Map<string, VenueGroup>();
-    for (const evt of sortedEvents) {
-      const name = evt.venueName || '';
-      const mapUrl = evt.googleMapsUrl || '';
-      const key = `${name}\0${mapUrl}`;
-      const existing = groupsMap.get(key);
-      if (!existing) {
-        groupsMap.set(key, {
-          venueName: name,
-          venueAddress: evt.venueAddress || '',
-          googleMapsUrl: mapUrl,
-          venueImageUrl: evt.venueImageUrl && evt.venueImageUrl.trim() ? evt.venueImageUrl : null,
-        });
-      } else {
-        if (!existing.venueImageUrl && evt.venueImageUrl && evt.venueImageUrl.trim()) {
-          existing.venueImageUrl = evt.venueImageUrl;
-        }
-        if (!existing.venueAddress && evt.venueAddress) {
-          existing.venueAddress = evt.venueAddress;
-        }
-      }
-    }
-
-    return Array.from(groupsMap.values());
-  }, [data.events]);
+  const guestDisplay = (guestName && guestName.trim()) || 'Respected Guest';
 
   // Reset failed images map if events change
   useEffect(() => {
-    setFailedVenueImages({});
+    setFailedImageUrls({});
   }, [data.events]);
 
   // Google Fonts link in document.head while mounted
@@ -193,6 +251,7 @@ export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data }
     const textOverlay = textOverlayRef.current;
     const scroller = scrollerRef.current;
     const btn = btnRef.current;
+    const navEl = navRef.current;
 
     if (!host || !container || !video || !canvas || !hint || !textOverlay || !scroller) return;
     const ctx = canvas.getContext('2d');
@@ -202,7 +261,6 @@ export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data }
 
     /* ================= SETTINGS ================= */
     const CONFIG = {
-      eventDate: mainEvent.targetTimestamp,
       buttonDelay: 2000,
       sparkleDelay: (23 / 30) * 1000,
       particleCount: 70,
@@ -360,9 +418,9 @@ export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data }
       if (!scroller) return;
       const nums = scroller.querySelectorAll('.timer-num');
       if (nums.length < 4) return;
-      const target = new Date(CONFIG.eventDate).getTime();
       const pad = (n: number) => String(n).padStart(2, '0');
       const tick = () => {
+        const target = targetTimestampRef.current;
         const s = Math.max(0, Math.floor((target - Date.now()) / 1000));
         const vals = [Math.floor(s / 86400), Math.floor((s % 86400) / 3600), Math.floor((s % 3600) / 60), s % 60];
         nums.forEach((el, i) => {
@@ -370,15 +428,23 @@ export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data }
           if (el.textContent !== t) el.textContent = t;
         });
       };
+      countdownTickRef.current = tick;
       tick();
       countdownInterval = window.setInterval(tick, 1000);
     }
 
-    /* ================= SCROLL BUTTON ================= */
+    /* ================= SCROLL BUTTON & TOP EVENT NAVBAR ================= */
     function updateButton() {
       if (!btn || !scroller) return;
       const atEnd = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 40;
       btn.classList.toggle('at-end', atEnd);
+    }
+
+    function updateNavbar() {
+      if (!navEl || !scroller || !container) return;
+      const heroHeight = container.offsetHeight || scroller.clientHeight || 600;
+      const showNav = begun && scroller.scrollTop > heroHeight * 0.45;
+      navEl.classList.toggle('is-visible', showNav);
     }
 
     let ticking = false;
@@ -387,6 +453,7 @@ export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data }
       ticking = true;
       scrollRaf = requestAnimationFrame(() => {
         updateButton();
+        updateNavbar();
         ticking = false;
       });
     }
@@ -407,6 +474,7 @@ export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data }
       scroller.classList.remove('is-locked');
       if (btn) btn.classList.add('show');
       updateButton();
+      updateNavbar();
     }
 
     /* ================= START (tap -> video -> baqi sab) ================= */
@@ -416,6 +484,7 @@ export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data }
       host?.classList.add('invite-started');
       startObservers();
       startCountdown();
+      updateNavbar();
       sparkleTimer = window.setTimeout(() => {
         textOverlay?.classList.add('animate-breath');
         initSparkles();
@@ -452,6 +521,7 @@ export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data }
 
     return () => {
       running = false;
+      countdownTickRef.current = null;
       window.removeEventListener('resize', resizeCanvas);
       if (raf) cancelAnimationFrame(raf);
       if (scrollRaf) cancelAnimationFrame(scrollRaf);
@@ -467,6 +537,7 @@ export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data }
 
       scroller.classList.remove('is-locked');
       if (btn) btn.classList.remove('show', 'at-end');
+      if (navEl) navEl.classList.remove('is-visible');
       textOverlay.classList.remove('animate-breath');
       hint.style.opacity = '';
       host.classList.remove('invite-started');
@@ -475,12 +546,16 @@ export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data }
         history.scrollRestoration = prevScrollRestoration;
       }
     };
-  }, [portalContainer, mainEvent.targetTimestamp, data.schedule?.length, venueGroups.length]);
+  }, [portalContainer, data.schedule?.length, sortedEvents.length]);
+
+  const rawVenueImgUrl = selectedEvent?.venueImageUrl?.trim() || null;
+  const hasUploadedVenueImg = Boolean(rawVenueImgUrl) && !failedImageUrls[rawVenueImgUrl!];
+  const venueImgSrc = hasUploadedVenueImg ? rawVenueImgUrl! : ASSETS.venueIllustration;
 
   const markup = (
     <main className="app-viewport" id="viewport">
       <div className="app-viewport" id="viewport" ref={scrollerRef}>
-        {/* SECTION 1 */}
+        {/* SECTION 1: HERO (naam + walidain + message, no date, guest name at bottom) */}
         <div className="hero-section" id="mainContainer" ref={containerRef}>
           <video id="bgVideo" className="bg-video" playsInline muted ref={videoRef}>
             <source src={ASSETS.video} type="video/mp4" />
@@ -512,20 +587,18 @@ export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data }
               </div>
             </div>
             <div className="date-quote-container">
-              <div className="date-box">
-                <div className="day-name">{mainEvent.weekdayEn}</div>
-                <div className="day-num">{mainDayNoLeadingZero}</div>
-                <div className="month-name">{mainMonthUpper}</div>
-              </div>
               <div className="quote-box">
                 Two families united in blessings, two hearts bound by destiny to walk this beautiful journey together.
               </div>
             </div>
-            <div className="footer-details" />
+            <div className="footer-details">
+              <div className="guest-invite-label">CORDIALLY INVITING</div>
+              <div className="guest-invite-name">{guestDisplay}</div>
+            </div>
           </div>
         </div>
 
-        {/* SECTION 2 */}
+        {/* SECTION 2: BLESSING */}
         <div className="blessing-section" id="blessingSection">
           <div className="circle-frame" />
 
@@ -551,39 +624,45 @@ export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data }
           <img src={ASSETS.flower} alt="Floral Decoration" className="flower-watermark" />
         </div>
 
-        {/* SECTION 3: SAVE THE DATE / CALENDAR SECTION */}
+        {/* SECTION 3: DATE (selected event's date) */}
         <section className="date-section" id="dateSection">
           <div className="date-content-wrapper" id="dateContent">
             <img src={ASSETS.flower} alt="Floral Decoration" className="flower-top-right" />
 
             <div className="double-border-box">
-              <div className="save-tag">SAVE THE DATE</div>
+              <div className="save-tag">
+                {selectedEvent ? `${getNavEventLabel(selectedEvent).toUpperCase()} · SAVE THE DATE` : 'SAVE THE DATE'}
+              </div>
 
               <div className="date-divider-line">
                 <span className="calendar-icon">📅</span>
               </div>
 
-              <div className="large-date-num">{mainEvent.day}</div>
+              <div className="large-date-num">{selectedEventInfo.day}</div>
 
-              <div className="month-title">{mainMonthUpper}</div>
+              <div className="month-title">{selectedEventInfo.monthUpper}</div>
 
-              <div className="year-title">{mainEvent.year}</div>
+              <div className="year-title">{selectedEventInfo.year}</div>
 
               <div className="small-divider" />
 
               <div className="day-time-info">
-                {mainEvent.weekdayEn} &nbsp;·&nbsp; {mainEvent.timeEn}
+                {selectedEventInfo.weekdayEn} &nbsp;·&nbsp; {selectedEventInfo.timeEn}
               </div>
             </div>
           </div>
         </section>
 
-        {/* SECTION 4: COUNTDOWN SECTION */}
+        {/* SECTION 4: COUNTDOWN (selected event's countdown) */}
         <section className="countdown-section" id="countdownSection">
           <div className="countdown-content-wrapper" id="countdownContent">
             <img src={ASSETS.ribbon} alt="Ribbon Decoration" className="ribbon-watermark" />
 
-            <div className="countdown-top-tag">UNTIL FOREVER BEGINS</div>
+            <div className="countdown-top-tag">
+              {selectedEvent
+                ? `UNTIL ${getNavEventLabel(selectedEvent).toUpperCase()} BEGINS`
+                : 'UNTIL FOREVER BEGINS'}
+            </div>
 
             <div className="countdown-main-heading">
               Counting
@@ -624,7 +703,7 @@ export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data }
           </div>
         </section>
 
-        {/* SECTION 5: CELEBRATION SECTION */}
+        {/* SECTION 5: CELEBRATION */}
         <section className="celebration-section" id="celebrationSection">
           <div className="celebration-content-wrapper" id="celebrationContent">
             <img src={ASSETS.butterfly} alt="Butterfly" className="flying-butterfly" />
@@ -666,11 +745,11 @@ export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data }
           </div>
         </section>
 
-        {/* SECTION 6: THE SCHEDULE */}
+        {/* SECTION 6: THE SCHEDULE (admin custom items) */}
         {data.schedule && data.schedule.length > 0 && (
           <section className="schedule-section" id="scheduleSection">
             <div className="schedule-content-wrapper" id="scheduleContent">
-              <div className="schedule-top-tag">CEREMONY DAY · {mainEvent.weekdayEn}</div>
+              <div className="schedule-top-tag">CEREMONY DAY · {selectedEventInfo.weekdayEn}</div>
 
               <h2 className="schedule-main-heading">
                 The
@@ -696,54 +775,54 @@ export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data }
           </section>
         )}
 
-        {/* SECTION 7: OUR VENUE */}
-        {venueGroups.map((venue, idx) => {
-          const hasUploaded = Boolean(venue.venueImageUrl) && !failedVenueImages[idx];
-          const imgSrc = hasUploaded ? venue.venueImageUrl! : ASSETS.venueIllustration;
+        {/* SECTION 7: OUR VENUE (selected event's venue) */}
+        {selectedEvent && (
+          <section className="venue-section" id="venueSection">
+            <div className="venue-content-wrapper" id="venueContent">
+              <img src={ASSETS.flower} alt="Floral Decoration" className="venue-flower-top-right" />
+              <img src={ASSETS.bloons} alt="Balloons Decoration" className="venue-bloons-left" />
 
-          return (
-            <section className="venue-section" id="venueSection" key={idx}>
-              <div className="venue-content-wrapper" id="venueContent">
-                <img src={ASSETS.flower} alt="Floral Decoration" className="venue-flower-top-right" />
-                <img src={ASSETS.bloons} alt="Balloons Decoration" className="venue-bloons-left" />
+              <h2 className="venue-main-heading">
+                Our
+                <span>Venue</span>
+              </h2>
 
-                <h2 className="venue-main-heading">
-                  Our
-                  <span>Venue</span>
-                </h2>
+              {hasUploadedVenueImg ? (
+                <img
+                  src={venueImgSrc}
+                  alt="Venue Farmhouse"
+                  className="venue-illustration"
+                  style={{ aspectRatio: '4 / 3', objectFit: 'cover', borderRadius: '12px' }}
+                  onError={() =>
+                    setFailedImageUrls((prev) => ({
+                      ...prev,
+                      [rawVenueImgUrl!]: true,
+                    }))
+                  }
+                />
+              ) : (
+                <img src={venueImgSrc} alt="Venue Farmhouse" className="venue-illustration" />
+              )}
 
-                {hasUploaded ? (
-                  <img
-                    src={imgSrc}
-                    alt="Venue Farmhouse"
-                    className="venue-illustration"
-                    style={{ aspectRatio: '4 / 3', objectFit: 'cover', borderRadius: '12px' }}
-                    onError={() => setFailedVenueImages((prev) => ({ ...prev, [idx]: true }))}
-                  />
-                ) : (
-                  <img src={imgSrc} alt="Venue Farmhouse" className="venue-illustration" />
-                )}
+              <div className="venue-name">{selectedEvent.venueName}</div>
 
-                <div className="venue-name">{venue.venueName}</div>
+              {selectedEvent.venueAddress && <div className="venue-address">{selectedEvent.venueAddress}</div>}
 
-                {venue.venueAddress && <div className="venue-address">{venue.venueAddress}</div>}
+              {selectedEvent.googleMapsUrl && (
+                <a
+                  href={selectedEvent.googleMapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="view-location-link"
+                >
+                  <span className="location-icon">📍</span> VIEW LOCATION
+                </a>
+              )}
+            </div>
+          </section>
+        )}
 
-                {venue.googleMapsUrl && (
-                  <a
-                    href={venue.googleMapsUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="view-location-link"
-                  >
-                    <span className="location-icon">📍</span> VIEW LOCATION
-                  </a>
-                )}
-              </div>
-            </section>
-          );
-        })}
-
-        {/* SECTION 8: FORMAL ATTIRE */}
+        {/* FORMAL ATTIRE */}
         {SHOW_ATTIRE && (
           <section className="attire-section" id="attireSection">
             <div className="attire-content-wrapper" id="attireContent">
@@ -781,7 +860,7 @@ export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data }
           </section>
         )}
 
-        {/* SECTION 9: FINAL BLESSING & DU'A */}
+        {/* SECTION 8: FINAL BLESSING & DU'A */}
         <section className="final-section" id="finalSection">
           <div className="final-content-wrapper" id="finalContent">
             <div className="final-top-tag">WE WOULD LOVE TO SEE YOU</div>
@@ -806,7 +885,8 @@ export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data }
             <div className="final-dua-translation">— O Allah, bless them and bless their union</div>
 
             <div className="final-footer-info">
-              {groomUpper} &amp; {brideUpper} &nbsp;·&nbsp; {mainEvent.weekdayEn} &nbsp;·&nbsp; {finalFooterDateStr}
+              {groomUpper} &amp; {brideUpper} &nbsp;·&nbsp; {selectedEventInfo.weekdayEn} &nbsp;·&nbsp;{' '}
+              {selectedEventInfo.footerDateStr}
             </div>
 
             <img src={ASSETS.flower} alt="Floral Decoration" className="final-flower-left" />
@@ -815,6 +895,29 @@ export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data }
           </div>
         </section>
       </div>
+
+      {/* Top Event Switcher Navbar (appears on scroll past Hero) */}
+      {sortedEvents.length > 0 && (
+        <nav className="event-navbar" aria-label="Wedding Events" ref={navRef}>
+          <div className="event-navbar-inner">
+            {sortedEvents.map((evt, idx) => {
+              const isActive = idx === activeIndex;
+              return (
+                <button
+                  key={evt.id || idx}
+                  type="button"
+                  className={`event-nav-btn${isActive ? ' is-active' : ''}`}
+                  aria-pressed={isActive}
+                  onClick={() => setSelectedEventIndex(idx)}
+                >
+                  {getNavEventLabel(evt)}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
+
       <button className="scroll-btn" id="scrollBtn" type="button" aria-label="Scroll down" ref={btnRef}>
         <span className="scroll-btn-text">Scroll Down</span>
         <span className="scroll-btn-arrow" aria-hidden="true">
