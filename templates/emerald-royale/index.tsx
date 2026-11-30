@@ -4,6 +4,7 @@ import { TemplateComponentProps, TemplateEvent } from '../types';
 import { getMainEventInfo } from '../_shared/mainEventUtils';
 import { ASSETS, SHOW_ATTIRE } from './assets';
 import emeraldCss from './emerald.css?inline';
+import emeraldExtraCss from './emerald-extra.css?inline';
 
 const GOOGLE_FONTS_URL =
   'https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cinzel:wght@400;600&family=Great+Vibes&family=Montserrat:wght@300;400;500&family=Playfair+Display:ital,wght@0,400;1,400&display=swap';
@@ -220,15 +221,24 @@ export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data, 
 
     const shadow = host.shadowRoot || host.attachShadow({ mode: 'open' });
 
+    let portalEl = shadow.querySelector('div[data-er-portal]') as HTMLDivElement | null;
+
     let styleEl = shadow.querySelector('style[data-er-style]') as HTMLStyleElement | null;
     if (!styleEl) {
       styleEl = document.createElement('style');
       styleEl.setAttribute('data-er-style', 'true');
-      shadow.appendChild(styleEl);
+      shadow.insertBefore(styleEl, portalEl);
     }
     styleEl.textContent = emeraldCss;
 
-    let portalEl = shadow.querySelector('div[data-er-portal]') as HTMLDivElement | null;
+    let extraStyleEl = shadow.querySelector('style[data-er-extra-style]') as HTMLStyleElement | null;
+    if (!extraStyleEl) {
+      extraStyleEl = document.createElement('style');
+      extraStyleEl.setAttribute('data-er-extra-style', 'true');
+      shadow.insertBefore(extraStyleEl, portalEl);
+    }
+    extraStyleEl.textContent = emeraldExtraCss;
+
     if (!portalEl) {
       portalEl = document.createElement('div');
       portalEl.setAttribute('data-er-portal', 'true');

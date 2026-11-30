@@ -14,11 +14,13 @@ import {
   CheckCircle2,
   X,
   Link as LinkIcon,
+  Users,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { checkAdminAuth, logoutAdmin } from '../api/auth';
 import { listWeddings, deleteWedding, WeddingSummary, DatabaseUnavailableError } from '../api/weddings';
 import { InviteLinkDialog } from '../components/InviteLinkDialog';
+import { HostLinkDialog } from '../components/HostLinkDialog';
 
 export const DashboardPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
@@ -34,6 +36,8 @@ export const DashboardPage: React.FC = () => {
 
   // Invite Link modal state
   const [activeLinkWedding, setActiveLinkWedding] = useState<{ id: string; title: string; isReady: boolean } | null>(null);
+  // Couple Host Link modal state
+  const [activeHostWedding, setActiveHostWedding] = useState<{ id: string; title: string; isReady: boolean } | null>(null);
 
   const { isUrdu } = useLanguage();
   const navigate = useNavigate();
@@ -300,6 +304,17 @@ export const DashboardPage: React.FC = () => {
                       <span className={isUrdu ? 'font-urdu-body' : ''}>{isUrdu ? 'دعوتی لنک' : 'Invitation Link'}</span>
                     </button>
 
+                    {/* Couple Link Button */}
+                    <button
+                      type="button"
+                      onClick={() => setActiveHostWedding({ id: w.id, title: w.displayTitle, isReady })}
+                      className="min-h-[44px] h-11 px-3.5 rounded-xl bg-surface hover:bg-canvas-subtle border border-border text-primary text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
+                      title={isUrdu ? 'جوڑے کا لنک' : 'Couple Link'}
+                    >
+                      <Users className="w-4 h-4 text-accent" />
+                      <span className={isUrdu ? 'font-urdu-body' : ''}>{isUrdu ? 'جوڑے کا لنک' : 'Couple Link'}</span>
+                    </button>
+
                     {/* Preview Button */}
                     <Link
                       to={`/admin/weddings/${w.id}/preview`}
@@ -345,6 +360,16 @@ export const DashboardPage: React.FC = () => {
           weddingTitle={activeLinkWedding.title}
           isReady={activeLinkWedding.isReady}
           onClose={() => setActiveLinkWedding(null)}
+        />
+      )}
+
+      {/* Couple Host Link Modal */}
+      {activeHostWedding && (
+        <HostLinkDialog
+          weddingId={activeHostWedding.id}
+          weddingTitle={activeHostWedding.title}
+          isReady={activeHostWedding.isReady}
+          onClose={() => setActiveHostWedding(null)}
         />
       )}
 

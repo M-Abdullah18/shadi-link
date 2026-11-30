@@ -204,6 +204,9 @@ export interface IWedding extends Document {
   inviteLinkEnabled: boolean;
   inviteLinkVersion: number;
   inviteTokenHash: string | null;
+  hostLinkEnabled: boolean;
+  hostLinkVersion: number;
+  hostTokenHash: string | null;
   createdAt: Date;
   updatedAt: Date;
   displayTitle: string;
@@ -315,6 +318,19 @@ const WeddingSchema = new Schema<IWedding>(
       default: 1,
     },
     inviteTokenHash: {
+      type: String,
+      default: null,
+      index: { sparse: true },
+    },
+    hostLinkEnabled: {
+      type: Boolean,
+      default: false,
+    },
+    hostLinkVersion: {
+      type: Number,
+      default: 1,
+    },
+    hostTokenHash: {
       type: String,
       default: null,
       index: { sparse: true },

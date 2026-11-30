@@ -7,6 +7,7 @@ import { createPublicImageRouter, createAdminImageRouter } from './routes/images
 import { createAdminWeddingsRouter } from './routes/weddings.js';
 import { createAdminDesignsRouter } from './routes/designs.js';
 import { createAdminInvitesRouter, createPublicInvitesRouter } from './routes/invites.js';
+import { createHostRouter } from './routes/host.js';
 
 /**
  * Creates and configures the Express API application with all security middleware,
@@ -59,6 +60,9 @@ export function createApp(authState: AdminAuthState): Express {
 
   // Mount Public Invitation routes (/api/public/invitations/:token)
   apiRouter.use('/public', createPublicInvitesRouter());
+
+  // Mount Private Host Panel routes (/api/host/:token)
+  apiRouter.use('/host', createHostRouter());
 
   // Mount Admin Authentication routes (/api/admin/login, /api/admin/logout, /api/admin/me)
   apiRouter.use('/admin', createAdminAuthRouter());

@@ -14,6 +14,7 @@ import {
   InviteSecretMissingError,
 } from '../server/invite.js';
 import { WeddingModel } from '../server/models/wedding.js';
+import { GuestModel } from '../server/models/guest.js';
 import { initializeAdminAuth } from '../server/auth.js';
 import { createApp } from '../server/app.js';
 import * as dbModule from '../server/db.js';
@@ -129,6 +130,10 @@ async function runTests() {
         lean: () => Promise.resolve(null),
       };
     };
+
+    (GuestModel as any).findOne = () => ({
+      lean: () => Promise.resolve(null),
+    });
 
     // Seed mock weddings
     const readyWeddingId = '507f1f77bcf86cd799439011';

@@ -13,10 +13,18 @@ import { DesignDemoPage } from '../pages/DesignDemoPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 
 export const router = createBrowserRouter([
-  // Top-level invitation page rendered OUTSIDE AppLayout (no Navbar, Footer, or Language Modal)
+  // Top-level invitation and demo pages rendered OUTSIDE AppLayout (no Navbar, Footer, or Language Modal)
   {
     path: '/i/:token',
     element: <PublicInvitationPage />,
+  },
+  {
+    path: '/host/:token',
+    element: <HostPanelPage />,
+  },
+  {
+    path: '/demo/:designSlug',
+    element: <DesignDemoPage />,
   },
   {
     path: '/',
@@ -49,14 +57,6 @@ export const router = createBrowserRouter([
       {
         path: 'admin/weddings/:id/preview',
         element: <WeddingPreviewPage />,
-      },
-      {
-        path: 'demo/:designSlug',
-        element: <DesignDemoPage />,
-      },
-      {
-        path: 'host/:token',
-        element: <HostPanelPage />,
       },
       {
         path: '404',

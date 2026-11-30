@@ -54,3 +54,62 @@ export function buildInviteUrl(origin: string, token: string): string {
   const cleanOrigin = origin.replace(/\/+$/, '');
   return `${cleanOrigin}/i/${token}`;
 }
+
+/**
+ * Builds a deterministic 43-character base64url host token for a wedding.
+ * Uses the "host:" domain separator so tokens can never collide with invite or guest tokens.
+ */
+export function buildHostToken(weddingId: string, version: number): string {
+  const secret = getInviteLinkSecret();
+  const payload = `host:${weddingId}:${version}`;
+  const hmac = crypto.createHmac('sha256', secret);
+  hmac.update(payload);
+  return hmac.digest('base64url');
+}
+
+/**
+ * Builds the full host panel URL.
+ */
+export function buildHostUrl(origin: string, token: string): string {
+  const cleanOrigin = origin.replace(/\/+$/, '');
+  return `${cleanOrigin}/host/${token}`;
+}
+
+/**
+ * Builds a deterministic 43-character base64url personal invitation token for a guest.
+ * Uses the "guest:" domain separator so tokens can never collide with wedding invite or host tokens.
+ */
+export function buildGuestToken(guestId: string, version: number): string {
+  const secret = getInviteLinkSecret();
+  const payload = `guest:${guestId}:${version}`;
+  const hmac = crypto.createHmac('sha256', secret);
+  hmac.update(payload);
+  return hmac.digest('base64url');
+}
+
+/**
+ * Builds the full personal guest invitation URL.
+ */
+export function buildGuestInviteUrl(origin: string, token: string): string {
+  const cleanOrigin = origin.replace(/\/+$/, '');
+  return `${cleanOrigin}/i/${token}`;
+}
+
+const HOST_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Host links remain accessible for 7 days after wedding.expiresAt.
+ */
+export function isHostLinkExpired(expiresAt: Date | string): boolean {
+  const expiryMs = new Date(expiresAt).getTime();
+  if (Number.isNaN(expiryMs)) return true;
+  return Date.now() > expiryMs + HOST_GRACE_MS;
+}
+
+/**
+ * Strips ASCII control characters from user-supplied text and trims surrounding whitespace.
+ */
+export function stripControlChars(value: string): string {
+  return value.replace(/[\u0000-\u001F\u007F]/g, '').trim();
+}
+

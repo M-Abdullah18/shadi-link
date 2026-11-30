@@ -1,6 +1,6 @@
-import React from 'react';
-import { useParams, Link } from 'react-router-dom';
-import { MessageCircle, ArrowLeft, Eye, Sparkles } from 'lucide-react';
+import React, { useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { MessageCircle, ArrowLeft } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { buildWhatsAppInquiryUrl } from '../config';
 import { getTemplate } from '../../templates';
@@ -8,9 +8,46 @@ import { NotFoundPage } from './NotFoundPage';
 
 export const DesignDemoPage: React.FC = () => {
   const { designSlug } = useParams<{ designSlug: string }>();
-  const { isUrdu, language, t } = useLanguage();
+  const navigate = useNavigate();
+  const { isUrdu, language } = useLanguage();
 
   const template = getTemplate(designSlug || '');
+  const displayName = template ? (isUrdu ? template.nameUrdu : template.name) : '';
+
+  useEffect(() => {
+    const originalTitle = document.title;
+    let metaRobots = document.querySelector('meta[name="robots"]');
+    const originalRobotsContent = metaRobots ? metaRobots.getAttribute('content') : null;
+    const createdMeta = !metaRobots;
+
+    if (!metaRobots) {
+      metaRobots = document.createElement('meta');
+      metaRobots.setAttribute('name', 'robots');
+      metaRobots.setAttribute('content', 'noindex');
+      document.head.appendChild(metaRobots);
+    } else {
+      metaRobots.setAttribute('content', 'noindex');
+    }
+
+    if (template && displayName) {
+      document.title = `${displayName} | Demo`;
+    }
+
+    return () => {
+      document.title = originalTitle;
+      if (createdMeta) {
+        if (metaRobots && metaRobots.parentNode) {
+          metaRobots.parentNode.removeChild(metaRobots);
+        }
+      } else if (metaRobots) {
+        if (originalRobotsContent !== null) {
+          metaRobots.setAttribute('content', originalRobotsContent);
+        } else {
+          metaRobots.removeAttribute('content');
+        }
+      }
+    };
+  }, [template, displayName]);
 
   // If slug is not in template registry, render 404 page
   if (!template) {
@@ -18,7 +55,6 @@ export const DesignDemoPage: React.FC = () => {
   }
 
   const TemplateComponent = template.component;
-  const displayName = isUrdu ? template.nameUrdu : template.name;
 
   const whatsappUrl = buildWhatsAppInquiryUrl({
     designName: displayName,
@@ -27,48 +63,40 @@ export const DesignDemoPage: React.FC = () => {
     demoUrl: window.location.href,
   });
 
+  const handleBack = () => {
+    const idx =
+      window.history.state && typeof window.history.state.idx === 'number'
+        ? window.history.state.idx
+        : 0;
+    if (idx > 0) {
+      navigate(-1);
+    } else {
+      navigate('/');
+    }
+  };
+
   return (
-    <div className="relative min-h-screen bg-canvas">
-      {/* Sticky Demo Bar */}
-      <div className="sticky top-20 z-30 bg-surface/95 backdrop-blur-md border-b border-border py-3 px-4 sm:px-8 shadow-sm">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Link
-              to="/"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-content-muted hover:text-primary transition-colors"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span className={isUrdu ? 'font-urdu-body' : ''}>{isUrdu ? 'گیلری' : 'Gallery'}</span>
-            </Link>
-            <span className="text-border">|</span>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold px-2 py-0.5 rounded bg-primary-subtle text-primary border border-accent/30 font-mono">
-                {template.code}
-              </span>
-              <span className={`text-sm font-bold text-content ${isUrdu ? 'font-urdu-heading' : 'font-serif'}`}>
-                {displayName}
-              </span>
-              <span className="text-xs text-content-muted hidden md:inline">
-                ({isUrdu ? template.mood.ur : template.mood.en})
-              </span>
-            </div>
-          </div>
+    <div
+      className="relative w-full min-h-screen bg-canvas"
+      style={{ '--ev-nav-left-inset': '56px' } as React.CSSProperties}
+    >
+      {/* Fixed Top-Left Back Button */}
+      <button
+        type="button"
+        onClick={handleBack}
+        aria-label={isUrdu ? 'واپس' : 'Back'}
+        title={isUrdu ? 'واپس' : 'Back'}
+        style={{
+          top: 'max(12px, env(safe-area-inset-top))',
+          left: 'max(12px, env(safe-area-inset-left))',
+        }}
+        className="fixed z-[10000] w-11 h-11 rounded-full bg-black/55 hover:bg-black/75 text-white backdrop-blur-md border border-white/20 shadow-lg flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+      >
+        <ArrowLeft className="w-5 h-5" />
+      </button>
 
-          {/* Large WhatsApp Inquiry Button */}
-          <a
-            href={whatsappUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="min-h-[44px] h-11 w-full sm:w-auto px-6 rounded-xl bg-primary hover:bg-primary-hover text-primary-content font-medium text-xs shadow-sm flex items-center justify-center gap-2 transition-all active:scale-95"
-          >
-            <MessageCircle className="w-4 h-4" />
-            <span className={isUrdu ? 'font-urdu-body' : ''}>{t.orderOnWhatsApp}</span>
-          </a>
-        </div>
-      </div>
-
-      {/* Render Template with Sample Data */}
-      <div className="w-full">
+      {/* Full-Screen Standalone Template */}
+      <div className="w-full min-h-screen">
         <TemplateComponent
           data={template.sampleData}
           language={language}
@@ -77,18 +105,21 @@ export const DesignDemoPage: React.FC = () => {
         />
       </div>
 
-      {/* Floating Bottom WhatsApp Bar for Easy Mobile Access */}
-      <div className="fixed bottom-4 inset-x-4 max-w-md mx-auto z-40 sm:hidden">
-        <a
-          href={whatsappUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="min-h-[48px] h-12 w-full rounded-2xl bg-primary hover:bg-primary-hover text-primary-content font-bold text-sm shadow-modal flex items-center justify-center gap-2.5 transition-transform active:scale-95 border border-primary-content/20"
-        >
-          <MessageCircle className="w-5 h-5" />
-          <span className={isUrdu ? 'font-urdu-body' : ''}>{t.orderOnWhatsApp}</span>
-        </a>
-      </div>
+      {/* Single Floating Circular WhatsApp Order Button (bottom-right) */}
+      <a
+        href={whatsappUrl}
+        target="_blank"
+        rel="noreferrer"
+        aria-label="Order this design on WhatsApp"
+        title="Order this design on WhatsApp"
+        style={{
+          bottom: 'max(16px, env(safe-area-inset-bottom))',
+          right: 'max(16px, env(safe-area-inset-right))',
+        }}
+        className="fixed z-[10000] w-12 h-12 rounded-full bg-[#15803D] hover:bg-[#166534] text-white border border-white/25 shadow-lg flex items-center justify-center transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+      >
+        <MessageCircle className="w-5 h-5" />
+      </a>
     </div>
   );
 };

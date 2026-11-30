@@ -1,0 +1,3 @@
+.event-navbar {
+  padding-inline-start: var(--ev-nav-left-inset, 16px);
+}
