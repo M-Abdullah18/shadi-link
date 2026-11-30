@@ -102,6 +102,12 @@ export const DesignDemoPage: React.FC = () => {
           language={language}
           guestName={isUrdu ? 'جناب طارق عزیز اور فیملی' : 'Mr. Tariq Aziz & Family'}
           isCommonLink={false}
+          rsvp={{
+            guestName: isUrdu ? 'جناب طارق عزیز اور فیملی' : 'Mr. Tariq Aziz & Family',
+            initial: null,
+            isDemo: true,
+            submit: async () => ({ ok: true }),
+          }}
         />
       </div>
 

@@ -16,6 +16,19 @@ export interface PublicInvitationEvent {
   mapUrl: string;
 }
 
+export interface PublicRsvpParty {
+  mode: 'none' | 'count' | 'family';
+  count?: number;
+}
+
+export interface PublicRsvpRecord {
+  guestName: string;
+  message?: string;
+  attending: boolean;
+  party?: PublicRsvpParty;
+  updatedAt?: string;
+}
+
 export interface PublicInvitationData {
   groomName: string;
   groomFatherName: string;
@@ -24,6 +37,9 @@ export interface PublicInvitationData {
   language: 'en' | 'ur';
   designSlug: string;
   guestLabel: string;
+  personal?: boolean;
+  rsvpEnabled?: boolean;
+  myRsvp?: PublicRsvpRecord | null;
   events: PublicInvitationEvent[];
   schedule?: { title: string; time: string }[];
 }
@@ -169,3 +185,45 @@ export async function fetchPublicInvitation(token: string): Promise<PublicInvita
     };
   }
 }
+
+export interface SubmitPublicRsvpPayload {
+  guestName: string;
+  message?: string;
+  attending: boolean;
+  party?: PublicRsvpParty;
+}
+
+/**
+ * Submits a public RSVP (common or personal link). NEVER throws.
+ */
+export async function submitPublicRsvp(
+  token: string,
+  payload: SubmitPublicRsvpPayload
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch(`/api/public/invitations/${encodeURIComponent(token)}/rsvp`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const body = await res.json().catch(() => ({}));
+    if (res.ok && body.ok) {
+      return { ok: true };
+    }
+
+    return {
+      ok: false,
+      error: body.message || 'Could not send your response. Please try again.',
+    };
+  } catch {
+    return {
+      ok: false,
+      error: 'Unable to connect. Please check your internet connection and try again.',
+    };
+  }
+}
+

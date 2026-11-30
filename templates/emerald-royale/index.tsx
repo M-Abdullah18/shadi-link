@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { TemplateComponentProps, TemplateEvent } from '../types';
+import { RsvpInitialData, RsvpPartyPayload, TemplateComponentProps, TemplateEvent } from '../types';
 import { getMainEventInfo } from '../_shared/mainEventUtils';
 import { ASSETS, SHOW_ATTIRE } from './assets';
 import emeraldCss from './emerald.css?inline';
@@ -132,7 +132,7 @@ function getNavEventLabel(evt: TemplateEvent): string {
   return evt.name;
 }
 
-export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data, guestName }) => {
+export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data, guestName, rsvp }) => {
   const hostRef = useRef<HTMLDivElement>(null);
   const [portalContainer, setPortalContainer] = useState<HTMLDivElement | null>(null);
 
@@ -202,6 +202,141 @@ export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data, 
   useEffect(() => {
     setFailedImageUrls({});
   }, [data.events]);
+
+  // RSVP state (when rsvp prop is supplied)
+  const [rsvpView, setRsvpView] = useState<'form' | 'summary'>(() =>
+    rsvp?.initial ? 'summary' : 'form'
+  );
+  const [justSubmitted, setJustSubmitted] = useState(false);
+  const [savedResponse, setSavedResponse] = useState<RsvpInitialData | null>(() => rsvp?.initial || null);
+
+  const [rsvpAttending, setRsvpAttending] = useState<boolean | null>(() =>
+    rsvp?.initial ? rsvp.initial.attending : null
+  );
+  const [rsvpGuestName, setRsvpGuestName] = useState<string>(() =>
+    rsvp?.initial?.guestName ?? rsvp?.guestName ?? ''
+  );
+  const [rsvpMessage, setRsvpMessage] = useState<string>(() => rsvp?.initial?.message ?? '');
+  const [rsvpPartyMode, setRsvpPartyMode] = useState<'none' | 'count' | 'family'>(
+    () => rsvp?.initial?.party?.mode ?? 'none'
+  );
+  const [rsvpPartyCount, setRsvpPartyCount] = useState<string>(() =>
+    rsvp?.initial?.party?.mode === 'count' && rsvp.initial.party.count
+      ? String(rsvp.initial.party.count)
+      : '1'
+  );
+  const [rsvpError, setRsvpError] = useState<string | null>(null);
+  const [rsvpSending, setRsvpSending] = useState(false);
+
+  useEffect(() => {
+    if (!rsvp) return;
+    if (rsvp.initial) {
+      setSavedResponse(rsvp.initial);
+      setRsvpAttending(rsvp.initial.attending);
+      setRsvpGuestName(rsvp.initial.guestName || rsvp.guestName || '');
+      setRsvpMessage(rsvp.initial.message || '');
+      setRsvpPartyMode(rsvp.initial.party?.mode || 'none');
+      setRsvpPartyCount(
+        rsvp.initial.party?.mode === 'count' && rsvp.initial.party.count
+          ? String(rsvp.initial.party.count)
+          : '1'
+      );
+      setRsvpView('summary');
+      setJustSubmitted(false);
+    } else {
+      setSavedResponse(null);
+      setRsvpAttending(null);
+      setRsvpGuestName(rsvp.guestName ?? '');
+      setRsvpMessage('');
+      setRsvpPartyMode('none');
+      setRsvpPartyCount('1');
+      setRsvpView('form');
+      setJustSubmitted(false);
+    }
+    setRsvpError(null);
+  }, [rsvp?.initial, rsvp?.guestName]);
+
+  const handleFieldFocus = (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const el = e.currentTarget;
+    window.setTimeout(() => {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 220);
+  };
+
+  const handleRsvpSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rsvp || rsvpSending) return;
+    setRsvpError(null);
+
+    if (rsvpAttending === null) {
+      setRsvpError('Please choose whether you can attend.');
+      return;
+    }
+
+    const cleanName = rsvpGuestName.replace(/[\u0000-\u001F\u007F]/g, '').trim();
+    if (!cleanName) {
+      setRsvpError('Please enter your name.');
+      return;
+    }
+    if (cleanName.length > 80) {
+      setRsvpError('Name cannot exceed 80 characters.');
+      return;
+    }
+
+    const cleanMessage = rsvpMessage.replace(/[\u0000-\u001F\u007F]/g, '').trim();
+    if (cleanMessage.length > 300) {
+      setRsvpError('Message cannot exceed 300 characters.');
+      return;
+    }
+
+    let party: RsvpPartyPayload = { mode: rsvpPartyMode };
+    if (rsvpPartyMode === 'count') {
+      const parsedCount = Number(rsvpPartyCount);
+      if (!Number.isInteger(parsedCount) || parsedCount < 1 || parsedCount > 20) {
+        setRsvpError('Please enter a number of guests between 1 and 20.');
+        return;
+      }
+      party = { mode: 'count', count: parsedCount };
+    }
+
+    setRsvpSending(true);
+    try {
+      const result = await rsvp.submit({
+        guestName: cleanName,
+        ...(cleanMessage ? { message: cleanMessage } : {}),
+        attending: rsvpAttending,
+        party,
+      });
+
+      if (!result.ok) {
+        setRsvpError(result.error || 'Could not send your response. Please try again.');
+        return;
+      }
+
+      const nextSaved: RsvpInitialData = {
+        guestName: cleanName,
+        message: cleanMessage,
+        attending: rsvpAttending,
+        party,
+      };
+      setSavedResponse(nextSaved);
+      setGuestStateFromSaved(nextSaved);
+      setJustSubmitted(true);
+      setRsvpView('summary');
+    } finally {
+      setRsvpSending(false);
+    }
+  };
+
+  const setGuestStateFromSaved = (saved: RsvpInitialData) => {
+    setRsvpAttending(saved.attending);
+    setRsvpGuestName(saved.guestName);
+    setRsvpMessage(saved.message || '');
+    setRsvpPartyMode(saved.party?.mode || 'none');
+    setRsvpPartyCount(
+      saved.party?.mode === 'count' && saved.party.count ? String(saved.party.count) : '1'
+    );
+  };
 
   // Google Fonts link in document.head while mounted
   useEffect(() => {
@@ -556,7 +691,7 @@ export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data, 
         history.scrollRestoration = prevScrollRestoration;
       }
     };
-  }, [portalContainer, data.schedule?.length, sortedEvents.length]);
+  }, [portalContainer, data.schedule?.length, sortedEvents.length, Boolean(rsvp)]);
 
   const rawVenueImgUrl = selectedEvent?.venueImageUrl?.trim() || null;
   const hasUploadedVenueImg = Boolean(rawVenueImgUrl) && !failedImageUrls[rawVenueImgUrl!];
@@ -904,6 +1039,205 @@ export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data, 
             <img src={ASSETS.bloons} alt="Balloons" className="final-bloons-bottom-right" />
           </div>
         </section>
+
+        {/* SECTION 9: RSVP (rendered only when rsvp prop is provided) */}
+        {rsvp && (
+          <section className="ev-rsvp-section" id="rsvpSection">
+            <div className="ev-rsvp-content">
+              <div className="ev-rsvp-tag">RESPOND BY REPLY</div>
+              <h2 className="ev-rsvp-heading">RSVP</h2>
+              <p className="ev-rsvp-subtitle">Kindly let us know</p>
+
+              <div className="ev-rsvp-divider">
+                <span className="ev-rsvp-divider-line" />
+                <span className="ev-rsvp-divider-diamond" />
+                <span className="ev-rsvp-divider-line" />
+              </div>
+
+              <div className="ev-rsvp-card">
+                {rsvpView === 'summary' && savedResponse ? (
+                  <div className="ev-rsvp-summary">
+                    <span className="ev-rsvp-status-badge">
+                      {justSubmitted ? 'Response Sent' : 'Already Answered'}
+                    </span>
+
+                    <h3 className="ev-rsvp-success-title">
+                      {justSubmitted
+                        ? 'Thank you, your response has been sent'
+                        : 'Thank you, we have your response'}
+                    </h3>
+
+                    <div className="ev-rsvp-summary-details">
+                      <div className="ev-rsvp-summary-row">
+                        <span className="ev-rsvp-summary-key">Guest</span>
+                        <span className="ev-rsvp-summary-val">{savedResponse.guestName}</span>
+                      </div>
+
+                      <div className="ev-rsvp-summary-row">
+                        <span className="ev-rsvp-summary-key">Attendance</span>
+                        <span className="ev-rsvp-summary-val">
+                          {savedResponse.attending ? 'Joyfully accepts' : 'Regretfully declines'}
+                        </span>
+                      </div>
+
+                      <div className="ev-rsvp-summary-row">
+                        <span className="ev-rsvp-summary-key">Invited Guests</span>
+                        <span className="ev-rsvp-summary-val">
+                          {savedResponse.party?.mode === 'count' && savedResponse.party.count
+                            ? `${savedResponse.party.count} ${
+                                savedResponse.party.count === 1 ? 'guest' : 'guests'
+                              }`
+                            : savedResponse.party?.mode === 'family'
+                              ? 'With family'
+                              : 'Not specified'}
+                        </span>
+                      </div>
+
+                      {savedResponse.message && (
+                        <div className="ev-rsvp-summary-msg">“{savedResponse.message}”</div>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      className="ev-rsvp-edit-btn"
+                      onClick={() => {
+                        setGuestStateFromSaved(savedResponse);
+                        setRsvpError(null);
+                        setRsvpView('form');
+                      }}
+                    >
+                      Edit my response
+                    </button>
+                  </div>
+                ) : (
+                  <form className="ev-rsvp-form" onSubmit={handleRsvpSubmit} noValidate>
+                    <div className="ev-rsvp-field">
+                      <span className="ev-rsvp-label">Will you attend?</span>
+                      <div className="ev-rsvp-choice-grid" role="group" aria-label="Attendance">
+                        <button
+                          type="button"
+                          className={`ev-rsvp-choice${rsvpAttending === true ? ' is-selected' : ''}`}
+                          aria-pressed={rsvpAttending === true}
+                          onClick={() => setRsvpAttending(true)}
+                          disabled={rsvpSending}
+                        >
+                          Joyfully accepts
+                        </button>
+                        <button
+                          type="button"
+                          className={`ev-rsvp-choice${rsvpAttending === false ? ' is-selected' : ''}`}
+                          aria-pressed={rsvpAttending === false}
+                          onClick={() => setRsvpAttending(false)}
+                          disabled={rsvpSending}
+                        >
+                          Regretfully declines
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="ev-rsvp-field">
+                      <label htmlFor="ev-rsvp-name" className="ev-rsvp-label">
+                        Guest name
+                      </label>
+                      <input
+                        id="ev-rsvp-name"
+                        type="text"
+                        maxLength={80}
+                        required
+                        value={rsvpGuestName}
+                        onChange={(e) => setRsvpGuestName(e.target.value)}
+                        onFocus={handleFieldFocus}
+                        placeholder="Your full name"
+                        disabled={rsvpSending}
+                        className="ev-rsvp-input"
+                      />
+                    </div>
+
+                    <div className="ev-rsvp-field">
+                      <span className="ev-rsvp-label">Invited guests (optional)</span>
+                      <div className="ev-rsvp-party-row">
+                        <button
+                          type="button"
+                          className={`ev-rsvp-party-btn${rsvpPartyMode === 'count' ? ' is-selected' : ''}`}
+                          aria-pressed={rsvpPartyMode === 'count'}
+                          onClick={() =>
+                            setRsvpPartyMode((prev) => (prev === 'count' ? 'none' : 'count'))
+                          }
+                          disabled={rsvpSending}
+                        >
+                          Number of guests
+                        </button>
+                        <button
+                          type="button"
+                          className={`ev-rsvp-party-btn${rsvpPartyMode === 'family' ? ' is-selected' : ''}`}
+                          aria-pressed={rsvpPartyMode === 'family'}
+                          onClick={() =>
+                            setRsvpPartyMode((prev) => (prev === 'family' ? 'none' : 'family'))
+                          }
+                          disabled={rsvpSending}
+                        >
+                          With family
+                        </button>
+                      </div>
+
+                      {rsvpPartyMode === 'count' && (
+                        <div className="ev-rsvp-count-wrap">
+                          <input
+                            type="number"
+                            min={1}
+                            max={20}
+                            step={1}
+                            value={rsvpPartyCount}
+                            onChange={(e) => setRsvpPartyCount(e.target.value)}
+                            onFocus={handleFieldFocus}
+                            aria-label="Number of guests"
+                            disabled={rsvpSending}
+                            className="ev-rsvp-input ev-rsvp-count-input"
+                          />
+                          <span className="ev-rsvp-count-hint">1 to 20 guests</span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="ev-rsvp-field">
+                      <div className="ev-rsvp-label-row">
+                        <label htmlFor="ev-rsvp-msg" className="ev-rsvp-label">
+                          Message to the couple (optional)
+                        </label>
+                        <span className="ev-rsvp-counter">{rsvpMessage.length}/300</span>
+                      </div>
+                      <textarea
+                        id="ev-rsvp-msg"
+                        maxLength={300}
+                        value={rsvpMessage}
+                        onChange={(e) => setRsvpMessage(e.target.value)}
+                        onFocus={handleFieldFocus}
+                        placeholder="Share your blessings or a short note..."
+                        disabled={rsvpSending}
+                        className="ev-rsvp-textarea"
+                      />
+                    </div>
+
+                    {rsvpError && (
+                      <div className="ev-rsvp-error" role="alert">
+                        {rsvpError}
+                      </div>
+                    )}
+
+                    <button type="submit" disabled={rsvpSending} className="ev-rsvp-submit">
+                      {rsvpSending ? 'Sending...' : 'Send RSVP'}
+                    </button>
+                  </form>
+                )}
+              </div>
+
+              {rsvp.isDemo && (
+                <p className="ev-rsvp-demo-note">Demo only, responses are not saved</p>
+              )}
+            </div>
+          </section>
+        )}
       </div>
 
       {/* Top Event Switcher Navbar (appears on scroll past Hero) */}

@@ -189,6 +189,11 @@ export const WeddingPreviewPage: React.FC = () => {
           language={previewLang}
           guestName={previewLang === 'ur' ? 'محترم و مکرم مہمان' : 'Respected Guest'}
           isCommonLink={false}
+          rsvp={{
+            initial: null,
+            isDemo: true,
+            submit: async () => ({ ok: true }),
+          }}
         />
       </div>
     </div>

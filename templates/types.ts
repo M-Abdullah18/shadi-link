@@ -56,11 +56,38 @@ export interface TemplateWeddingData {
   customMessageUr?: string;
 }
 
+export interface RsvpPartyPayload {
+  mode: 'none' | 'count' | 'family';
+  count?: number;
+}
+
+export interface RsvpInitialData {
+  guestName: string;
+  message?: string;
+  attending: boolean;
+  party?: RsvpPartyPayload;
+}
+
+export interface RsvpSubmitPayload {
+  guestName: string;
+  message?: string;
+  attending: boolean;
+  party?: RsvpPartyPayload;
+}
+
+export interface TemplateRsvpProp {
+  guestName?: string;
+  initial?: RsvpInitialData | null;
+  submit: (payload: RsvpSubmitPayload) => Promise<{ ok: boolean; error?: string }>;
+  isDemo?: boolean;
+}
+
 export interface TemplateComponentProps {
   data: TemplateWeddingData;
   language: SupportedLanguage;
   guestName?: string;
   isCommonLink?: boolean;
+  rsvp?: TemplateRsvpProp;
 }
 
 export interface TemplateManifest {

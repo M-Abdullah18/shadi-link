@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Loader2, AlertCircle, HeartHandshake, RefreshCw } from 'lucide-react';
-import { fetchPublicInvitation, PublicInvitationData } from '../api/invites';
+import { fetchPublicInvitation, submitPublicRsvp, PublicInvitationData } from '../api/invites';
 import { buildTemplateData } from '../utils/invitationData';
 import { getTemplate } from '../../templates';
 
@@ -201,6 +201,22 @@ export const PublicInvitationPage: React.FC = () => {
 
   const TemplateComponent = template.component;
   const templateData = buildTemplateData(invitation, template.code);
+  const isPersonal = Boolean(invitation.personal);
+
+  const rsvpProp =
+    invitation.rsvpEnabled === false || !token
+      ? undefined
+      : {
+          guestName: isPersonal ? invitation.guestLabel : undefined,
+          initial: invitation.myRsvp || null,
+          submit: (payload: {
+            guestName: string;
+            message?: string;
+            attending: boolean;
+            party?: { mode: 'none' | 'count' | 'family'; count?: number };
+          }) => submitPublicRsvp(token, payload),
+          isDemo: false,
+        };
 
   return (
     <div className="w-full min-h-screen bg-canvas">
@@ -208,7 +224,8 @@ export const PublicInvitationPage: React.FC = () => {
         data={templateData}
         language={invitation.language || 'en'}
         guestName={invitation.guestLabel}
-        isCommonLink={true}
+        isCommonLink={!isPersonal}
+        rsvp={rsvpProp}
       />
     </div>
   );
