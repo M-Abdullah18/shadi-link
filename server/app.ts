@@ -8,6 +8,7 @@ import { createAdminWeddingsRouter } from './routes/weddings.js';
 import { createAdminDesignsRouter } from './routes/designs.js';
 import { createAdminInvitesRouter, createPublicInvitesRouter } from './routes/invites.js';
 import { createHostRouter } from './routes/host.js';
+import { createPublicAudioRouter } from './routes/audio.js';
 
 /**
  * Creates and configures the Express API application with all security middleware,
@@ -48,6 +49,15 @@ export function createApp(authState: AdminAuthState): Express {
     })
   );
 
+  // Mount raw body parser specifically for couple music upload route (max 4 MB) before standard JSON parser
+  app.use(
+    '/api/host/:token/music',
+    express.raw({
+      type: ['audio/mpeg', 'audio/mp3', 'application/octet-stream'],
+      limit: '4mb',
+    })
+  );
+
   // Standard JSON and URL-encoded body parsers for all other routes
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
@@ -57,6 +67,9 @@ export function createApp(authState: AdminAuthState): Express {
 
   // Mount Public image route (/api/images/:id)
   apiRouter.use('/images', createPublicImageRouter());
+
+  // Mount Public audio route (/api/audio/:id)
+  apiRouter.use('/audio', createPublicAudioRouter());
 
   // Mount Public Invitation routes (/api/public/invitations/:token)
   apiRouter.use('/public', createPublicInvitesRouter());
@@ -102,7 +115,15 @@ export function createApp(authState: AdminAuthState): Express {
   app.use('/api', apiRouter);
 
   // Error handling middleware for API routes (never leaks stack or sensitive details in prod)
-  app.use('/api', (err: Error, _req: Request, res: Response, _next: NextFunction) => {
+  app.use('/api', (err: any, _req: Request, res: Response, _next: NextFunction) => {
+    if (err?.type === 'entity.too.large' || err?.status === 413 || err?.statusCode === 413) {
+      res.status(413).json({
+        error: 'PayloadTooLarge',
+        message: 'The MP3 file is larger than 4 MB.',
+      });
+      return;
+    }
+
     console.error('API Error:', err);
     if (isProd) {
       res.status(500).json({

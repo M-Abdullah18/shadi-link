@@ -207,6 +207,7 @@ export interface IWedding extends Document {
   hostLinkEnabled: boolean;
   hostLinkVersion: number;
   hostTokenHash: string | null;
+  musicId?: mongoose.Types.ObjectId | string | null;
   createdAt: Date;
   updatedAt: Date;
   displayTitle: string;
@@ -334,6 +335,11 @@ const WeddingSchema = new Schema<IWedding>(
       type: String,
       default: null,
       index: { sparse: true },
+    },
+    musicId: {
+      type: Schema.Types.ObjectId,
+      ref: 'Audio',
+      default: null,
     },
   },
   {

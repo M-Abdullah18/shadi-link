@@ -617,6 +617,7 @@ export function createPublicInvitesRouter(): Router {
         personal,
         rsvpEnabled: true,
         myRsvp,
+        musicUrl: wedding.musicId ? `/api/audio/${String(wedding.musicId)}` : null,
         events,
         schedule,
       });

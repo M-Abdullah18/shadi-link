@@ -8,6 +8,7 @@ import {
   IWedding,
 } from '../models/wedding.js';
 import { ImageModel } from '../models/image.js';
+import { AudioModel } from '../models/audio.js';
 import { requireAdmin } from '../auth.js';
 import { connectDb, handleSafeRouteError } from '../db.js';
 
@@ -214,6 +215,9 @@ export function createAdminWeddingsRouter(): Router {
           _id: { $in: imageIds.map((imgId) => new mongoose.Types.ObjectId(imgId)) },
         }).catch(() => {});
       }
+
+      // Delete associated background music audio
+      await AudioModel.deleteMany({ weddingId: existing._id }).catch(() => {});
 
       await WeddingModel.findByIdAndDelete(new mongoose.Types.ObjectId(id));
 

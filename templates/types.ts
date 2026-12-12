@@ -52,6 +52,7 @@ export interface TemplateWeddingData {
   weddingDate: string; // ISO date or formatted for countdown
   events: TemplateEvent[];
   schedule?: { title: string; time: string }[];
+  musicUrl?: string | null;
   customMessage?: string;
   customMessageUr?: string;
 }

@@ -104,6 +104,7 @@ export const WeddingPreviewPage: React.FC = () => {
     language: wedding.language || 'en',
     designSlug: wedding.designSlug,
     guestLabel: previewLang === 'ur' ? 'محترم مہمان' : 'Respected Guest',
+    musicUrl: wedding.musicId ? `/api/audio/${wedding.musicId}` : null,
     events: (wedding.events || []).map((e) => ({
       type: e.type,
       startsAt: typeof e.startsAt === 'string' ? e.startsAt : new Date(e.startsAt).toISOString(),

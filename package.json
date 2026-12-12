@@ -12,7 +12,8 @@
     "lint": "tsc --noEmit",
     "test:auth": "tsx scripts/test-admin-auth.ts",
     "test:invite": "tsx scripts/test-invite-links.ts",
-    "test:guests": "tsx scripts/test-guests-rsvp.ts"
+    "test:guests": "tsx scripts/test-guests-rsvp.ts",
+    "test:music": "tsx scripts/test-music.ts"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

@@ -105,6 +105,7 @@ export function buildTemplateData(invitation: PublicInvitationData, designCode =
     weddingDate: String(earliestEventStartsAt),
     events: mappedEvents,
     schedule: sortedSchedule,
+    musicUrl: invitation.musicUrl || null,
     customMessage: 'Together with their families, request the honor of your presence.',
     customMessageUr: 'ہم اپنے اہل خانہ کے ہمراہ آپ کو شادی کی پرمسرت تقریب میں شرکت کی دلی دعوت دیتے ہیں۔',
   };

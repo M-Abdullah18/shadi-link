@@ -144,6 +144,7 @@ export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data, 
   const scrollerRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const navRef = useRef<HTMLElement>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const [failedImageUrls, setFailedImageUrls] = useState<Record<string, boolean>>({});
 
@@ -383,6 +384,58 @@ export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data, 
 
     setPortalContainer(portalEl);
   }, []);
+
+  // Preload background MP3 when musicUrl is set; pause on hide and clean up on change/unmount
+  useEffect(() => {
+    const url = data.musicUrl?.trim();
+    if (!url) {
+      audioRef.current = null;
+      return;
+    }
+
+    const a = new Audio();
+    a.preload = 'auto';
+    a.loop = true;
+    a.src = url;
+    audioRef.current = a;
+
+    let wasPlayingBeforeHide = false;
+    const onVisibilityChange = () => {
+      const currentAudio = audioRef.current;
+      if (!currentAudio) return;
+
+      if (document.visibilityState === 'hidden') {
+        wasPlayingBeforeHide = !currentAudio.paused && !currentAudio.ended;
+        if (wasPlayingBeforeHide) {
+          currentAudio.pause();
+        }
+      } else if (document.visibilityState === 'visible') {
+        if (wasPlayingBeforeHide) {
+          wasPlayingBeforeHide = false;
+          try {
+            const playPromise = currentAudio.play();
+            if (playPromise && typeof playPromise.catch === 'function') {
+              playPromise.catch(() => {});
+            }
+          } catch {
+            // ignore playback resume errors
+          }
+        }
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      a.pause();
+      a.removeAttribute('src');
+      a.load();
+      if (audioRef.current === a) {
+        audioRef.current = null;
+      }
+    };
+  }, [data.musicUrl]);
 
   // Port of original script.js (runs after portal mounts)
   useEffect(() => {
@@ -640,12 +693,33 @@ export const EmeraldRoyaleTemplate: React.FC<TemplateComponentProps> = ({ data, 
     function failStart() {
       hasStarted = false;
       if (hint) hint.style.opacity = '1';
+      const audio = audioRef.current;
+      if (audio) {
+        audio.pause();
+        try {
+          audio.currentTime = 0;
+        } catch {
+          // ignore if audio metadata has not loaded yet
+        }
+      }
     }
 
     function onContainerClick() {
       if (hasStarted) return;
       hasStarted = true;
       if (hint) hint.style.opacity = '0';
+
+      const audio = audioRef.current;
+      if (audio) {
+        try {
+          const ap = audio.play();
+          if (ap && typeof ap.catch === 'function') {
+            ap.catch(() => {});
+          }
+        } catch {
+          // audio errors must never affect the video or invitation startup
+        }
+      }
 
       const p = video?.play();
       if (p && typeof p.then === 'function') {

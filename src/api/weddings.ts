@@ -36,6 +36,7 @@ export interface WeddingRecord extends WeddingInput {
   createdAt: string;
   updatedAt: string;
   displayTitle: string;
+  musicId?: string | null;
 }
 
 export interface AdminDesign {

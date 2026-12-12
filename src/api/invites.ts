@@ -40,6 +40,7 @@ export interface PublicInvitationData {
   personal?: boolean;
   rsvpEnabled?: boolean;
   myRsvp?: PublicRsvpRecord | null;
+  musicUrl?: string | null;
   events: PublicInvitationEvent[];
   schedule?: { title: string; time: string }[];
 }

@@ -29,12 +29,20 @@ export interface HostPanelStats {
   familyResponses: number;
 }
 
+export interface HostMusicInfo {
+  name: string;
+  size: number;
+  url: string;
+  updatedAt: string;
+}
+
 export interface HostPanelData {
   coupleTitle: string;
   language: 'en' | 'ur';
   expiresAt: string;
   stats: HostPanelStats;
   commonUrl: string | null;
+  music: HostMusicInfo | null;
   guests: HostGuestItem[];
   responses: HostRsvpResponseItem[];
 }
@@ -149,5 +157,39 @@ export async function deleteHostGuest(token: string, guestId: string): Promise<v
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new HostActionError(body.message || 'Could not delete guest.', res.status, body.error);
+  }
+}
+
+export async function uploadHostMusic(token: string, file: File): Promise<HostMusicInfo> {
+  const res = await fetch(`/api/host/${encodeURIComponent(token)}/music`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'audio/mpeg',
+      'X-File-Name': encodeURIComponent(file.name),
+      Accept: 'application/json',
+    },
+    body: file,
+  });
+
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new HostActionError(
+      body.message || 'Could not upload the MP3 file. Please try again.',
+      res.status,
+      body.error
+    );
+  }
+
+  return body.music as HostMusicInfo;
+}
+
+export async function deleteHostMusic(token: string): Promise<void> {
+  const res = await fetch(`/api/host/${encodeURIComponent(token)}/music`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json' },
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new HostActionError(body.message || 'Could not remove the music.', res.status, body.error);
   }
 }

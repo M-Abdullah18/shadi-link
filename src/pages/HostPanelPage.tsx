@@ -19,15 +19,19 @@ import {
   Share2,
   Phone,
   Clock,
+  Music,
+  Upload,
 } from 'lucide-react';
 import {
   addHostGuest,
   deleteHostGuest,
+  deleteHostMusic,
   fetchHostPanel,
   HostPanelData,
   HostPanelFetchResult,
   markGuestSent,
   regenerateGuestLink,
+  uploadHostMusic,
 } from '../api/host';
 
 const HOST_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -123,6 +127,13 @@ export const HostPanelPage: React.FC = () => {
   const [busyGuestId, setBusyGuestId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [actionFeedbackError, setActionFeedbackError] = useState<string | null>(null);
+
+  // Music card states
+  const [musicUploading, setMusicUploading] = useState(false);
+  const [musicDeleting, setMusicDeleting] = useState(false);
+  const [confirmDeleteMusic, setConfirmDeleteMusic] = useState(false);
+  const [musicNotice, setMusicNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
+  const musicInputRef = useRef<HTMLInputElement>(null);
 
   // Remember normalized phones added during this session so "Send on WhatsApp" can pre-target them
   const sessionPhonesRef = useRef<Map<string, string>>(new Map());
@@ -342,6 +353,90 @@ export const HostPanelPage: React.FC = () => {
       );
     } finally {
       setBusyGuestId(null);
+    }
+  };
+
+  const handleMusicFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !token || musicUploading || musicDeleting) return;
+
+    setMusicNotice(null);
+    setConfirmDeleteMusic(false);
+
+    const hasMp3Ext = /\.mp3$/i.test(file.name);
+    const hasAllowedType =
+      !file.type || file.type === 'audio/mpeg' || file.type === 'audio/mp3';
+
+    if (!hasMp3Ext || !hasAllowedType) {
+      setMusicNotice({
+        kind: 'error',
+        text: isUr ? 'براہ کرم ایک MP3 فائل چنیں۔' : 'Please choose an MP3 file.',
+      });
+      return;
+    }
+
+    if (file.size > 4 * 1024 * 1024) {
+      setMusicNotice({
+        kind: 'error',
+        text: isUr
+          ? 'یہ فائل بہت بڑی ہے۔ براہ کرم 4 MB سے کم کی MP3 چنیں (128 kbps پر تقریباً 4 منٹ)۔'
+          : 'This file is too large. Please choose an MP3 under 4 MB (about 4 minutes at 128 kbps).',
+      });
+      return;
+    }
+
+    if (file.size < 1024) {
+      setMusicNotice({
+        kind: 'error',
+        text: isUr ? 'براہ کرم ایک درست MP3 فائل چنیں۔' : 'Please choose an MP3 file.',
+      });
+      return;
+    }
+
+    setMusicUploading(true);
+    try {
+      await uploadHostMusic(token, file);
+      setMusicNotice({
+        kind: 'success',
+        text: isUr ? 'پس منظر کی موسیقی محفوظ ہو گئی۔' : 'Background music saved.',
+      });
+      await loadPanel(true);
+    } catch (err: any) {
+      setMusicNotice({
+        kind: 'error',
+        text:
+          err?.message ||
+          (isUr
+            ? 'MP3 اپ لوڈ نہیں ہو سکا۔ براہ کرم دوبارہ کوشش کریں۔'
+            : 'Could not upload the MP3 file. Please try again.'),
+      });
+    } finally {
+      setMusicUploading(false);
+    }
+  };
+
+  const handleRemoveMusic = async () => {
+    if (!token || musicUploading || musicDeleting) return;
+    setMusicNotice(null);
+    setMusicDeleting(true);
+    try {
+      await deleteHostMusic(token);
+      setConfirmDeleteMusic(false);
+      setMusicNotice({
+        kind: 'success',
+        text: isUr ? 'موسیقی ہٹا دی گئی۔' : 'Music removed.',
+      });
+      await loadPanel(true);
+    } catch (err: any) {
+      setMusicNotice({
+        kind: 'error',
+        text:
+          err?.message ||
+          (isUr ? 'موسیقی ہٹائی نہیں جا سکی۔' : 'Could not remove the music.'),
+      });
+    } finally {
+      setMusicDeleting(false);
     }
   };
 
@@ -627,6 +722,164 @@ export const HostPanelPage: React.FC = () => {
               {isUr
                 ? 'عام دعوتی لنک فی الحال غیر فعال ہے۔ آپ نیچے ہر مہمان کے لیے ذاتی لنک بنا سکتے ہیں۔'
                 : 'The common invitation link is currently turned off. You can add guests below to create personal links.'}
+            </div>
+          )}
+        </section>
+
+        {/* Background music (optional) card */}
+        <section className="bg-surface border border-border rounded-2xl p-5 sm:p-6 shadow-card space-y-4">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-accent-subtle border border-accent/30 flex items-center justify-center text-accent-hover shrink-0">
+              <Music className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className={`text-lg font-bold text-content ${isUr ? 'font-urdu-heading text-primary' : 'font-serif'}`}>
+                {isUr ? 'پس منظر کی موسیقی (اختیاری)' : 'Background music (optional)'}
+              </h2>
+              <p className="text-xs sm:text-sm text-content-muted leading-relaxed">
+                {isUr
+                  ? 'اپنی پسند کا MP3 شامل کریں۔ مہمان جیسے ہی کھولنے کے لیے ٹیپ کریں گے یہ چلنا شروع ہو جائے گا۔ زیادہ سے زیادہ 4 MB۔ براہِ کرم وہی موسیقی لگائیں جس کا آپ کو حق ہو۔'
+                  : 'Add your favourite MP3. It starts playing when guests tap to open the invitation. Max 4 MB (about 4 minutes at 128 kbps). Please use music you have the right to play.'}
+              </p>
+            </div>
+          </div>
+
+          <input
+            ref={musicInputRef}
+            type="file"
+            accept=".mp3,audio/mpeg"
+            onChange={handleMusicFileChange}
+            disabled={musicUploading || musicDeleting}
+            className="sr-only"
+            aria-label={isUr ? 'MP3 فائل چنیں' : 'Choose MP3 file'}
+          />
+
+          <div aria-live="polite">
+            {musicNotice && (
+              <div
+                className={`p-3.5 rounded-xl border text-sm flex items-start gap-2.5 ${
+                  musicNotice.kind === 'error'
+                    ? 'bg-error-subtle border-error/30 text-error'
+                    : 'bg-success-subtle border-success/30 text-success'
+                }`}
+              >
+                {musicNotice.kind === 'error' ? (
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                )}
+                <span>{musicNotice.text}</span>
+              </div>
+            )}
+          </div>
+
+          {!loadedData.music ? (
+            <button
+              type="button"
+              onClick={() => musicInputRef.current?.click()}
+              disabled={musicUploading || musicDeleting}
+              className="w-full sm:w-auto min-h-[48px] px-6 py-3 rounded-xl bg-primary hover:bg-primary-hover text-primary-content text-sm font-bold shadow-card flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer disabled:opacity-60"
+            >
+              {musicUploading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Upload className="w-4 h-4" />
+              )}
+              <span>
+                {musicUploading
+                  ? isUr
+                    ? 'اپ لوڈ ہو رہا ہے...'
+                    : 'Uploading...'
+                  : isUr
+                    ? 'MP3 فائل چنیں'
+                    : 'Choose MP3 file'}
+              </span>
+            </button>
+          ) : (
+            <div className="space-y-3">
+              <div className="p-3.5 rounded-xl bg-canvas border border-border space-y-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm font-semibold text-content truncate min-w-0">
+                    {loadedData.music.name}
+                  </p>
+                  <span className="text-xs text-content-muted shrink-0 tabular-nums" dir="ltr">
+                    {(loadedData.music.size / (1024 * 1024)).toFixed(1)} MB
+                  </span>
+                </div>
+                <audio
+                  key={loadedData.music.url}
+                  controls
+                  preload="metadata"
+                  src={loadedData.music.url}
+                  className="w-full"
+                />
+              </div>
+
+              {confirmDeleteMusic ? (
+                <div className="p-3.5 rounded-xl bg-error-subtle border border-error/30 space-y-2.5">
+                  <p className="text-xs sm:text-sm font-semibold text-error">
+                    {isUr
+                      ? 'کیا موسیقی ہٹا دیں؟ مہمانوں کو دعوت نامہ بغیر موسیقی کے نظر آئے گا۔'
+                      : 'Remove the music? Guests will see the invitation without music.'}
+                  </p>
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteMusic(false)}
+                      disabled={musicDeleting || musicUploading}
+                      className="min-h-[44px] px-4 py-2 rounded-xl bg-surface border border-border text-xs sm:text-sm font-semibold text-content cursor-pointer disabled:opacity-60"
+                    >
+                      {isUr ? 'منسوخ' : 'Cancel'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleRemoveMusic}
+                      disabled={musicDeleting || musicUploading}
+                      className="min-h-[44px] px-4 py-2 rounded-xl bg-error hover:bg-error-hover text-error-content text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                    >
+                      {musicDeleting && <Loader2 className="w-4 h-4 animate-spin" />}
+                      <span>{isUr ? 'ہاں، ہٹائیں' : 'Yes, Remove'}</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => musicInputRef.current?.click()}
+                    disabled={musicUploading || musicDeleting}
+                    className="min-h-[44px] px-5 py-2.5 rounded-xl bg-surface hover:bg-canvas-subtle border border-border text-primary text-sm font-semibold shadow-card flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer disabled:opacity-60"
+                  >
+                    {musicUploading ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Upload className="w-4 h-4 text-accent" />
+                    )}
+                    <span>
+                      {musicUploading
+                        ? isUr
+                          ? 'اپ لوڈ ہو رہا ہے...'
+                          : 'Uploading...'
+                        : isUr
+                          ? 'MP3 بدلیں'
+                          : 'Change MP3'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMusicNotice(null);
+                      setConfirmDeleteMusic(true);
+                    }}
+                    disabled={musicUploading || musicDeleting}
+                    className="min-h-[44px] px-4 py-2.5 rounded-xl bg-surface hover:bg-error-subtle border border-border hover:border-error/40 text-content-muted hover:text-error text-sm font-semibold flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer disabled:opacity-60"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    <span>{isUr ? 'ہٹائیں' : 'Remove'}</span>
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </section>

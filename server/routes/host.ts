@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import mongoose from 'mongoose';
-import rateLimit from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { WeddingModel, IWedding } from '../models/wedding.js';
 import {
   GuestModel,
@@ -8,6 +8,13 @@ import {
   validateCreateGuestBody,
 } from '../models/guest.js';
 import { RsvpModel } from '../models/rsvp.js';
+import { AudioModel } from '../models/audio.js';
+import {
+  isValidMp3MagicBytes,
+  MAX_AUDIO_BYTES,
+  MIN_AUDIO_BYTES,
+  sanitizeAudioFileName,
+} from './audio.js';
 import { connectDb, handleSafeRouteError } from '../db.js';
 import {
   buildInviteToken,
@@ -106,6 +113,22 @@ export function createHostRouter(): Router {
     message: { error: 'RateLimitExceeded', message: 'Too many requests, please try again later.' },
   });
 
+  const musicUploadRateLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    max: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req: Request) => {
+      const ip = ipKeyGenerator(req.ip || '127.0.0.1');
+      const token = typeof req.params.token === 'string' ? req.params.token : '';
+      return `${ip}:${token}`;
+    },
+    message: {
+      error: 'RateLimitExceeded',
+      message: 'Too many music uploads. Please try again later.',
+    },
+  });
+
   router.use('/:token', hostRateLimiter);
 
   // GET /api/host/:token
@@ -121,10 +144,29 @@ export function createHostRouter(): Router {
       const { wedding } = resolved;
       const origin = getOrigin(req);
 
-      const [guestRecords, rsvpRecords] = await Promise.all([
+      const musicIdStr = wedding.musicId ? String(wedding.musicId) : null;
+
+      const [guestRecords, rsvpRecords, audioDoc] = await Promise.all([
         GuestModel.find({ weddingId: wedding._id }).sort({ createdAt: -1 }).lean(),
         RsvpModel.find({ weddingId: wedding._id }).sort({ createdAt: -1 }).lean(),
+        musicIdStr && mongoose.Types.ObjectId.isValid(musicIdStr)
+          ? AudioModel.findOne({
+              _id: new mongoose.Types.ObjectId(musicIdStr),
+              weddingId: wedding._id,
+            })
+              .select('originalName size createdAt')
+              .lean()
+          : Promise.resolve(null),
       ]);
+
+      const music = audioDoc
+        ? {
+            name: audioDoc.originalName,
+            size: audioDoc.size,
+            url: `/api/audio/${String(audioDoc._id)}`,
+            updatedAt: audioDoc.createdAt,
+          }
+        : null;
 
       const rsvpByGuestId = new Map<string, (typeof rsvpRecords)[number]>();
       for (const r of rsvpRecords) {
@@ -205,6 +247,7 @@ export function createHostRouter(): Router {
           familyResponses,
         },
         commonUrl,
+        music,
         guests,
         responses,
       });
@@ -387,6 +430,114 @@ export function createHostRouter(): Router {
       res.status(200).json({ ok: true });
     } catch (error) {
       handleHostError('DELETE /api/host/:token/guests/:guestId', error, res, 'Failed to delete guest');
+    }
+  });
+
+  // PUT /api/host/:token/music
+  router.put('/:token/music', musicUploadRateLimiter, async (req: Request, res: Response) => {
+    setHostPrivacyHeaders(res);
+    try {
+      const resolved = await resolveHostWedding(req.params.token);
+      if (!resolved.ok) {
+        res.status(resolved.status).json({ error: resolved.error, message: resolved.message });
+        return;
+      }
+
+      const buffer = req.body;
+      if (!buffer || !Buffer.isBuffer(buffer) || buffer.length === 0) {
+        res.status(400).json({
+          error: 'BadRequest',
+          message: 'Please upload an MP3 file.',
+        });
+        return;
+      }
+
+      if (buffer.length > MAX_AUDIO_BYTES) {
+        res.status(413).json({
+          error: 'PayloadTooLarge',
+          message: 'The MP3 file is larger than 4 MB.',
+        });
+        return;
+      }
+
+      if (buffer.length < MIN_AUDIO_BYTES) {
+        res.status(400).json({
+          error: 'BadRequest',
+          message: 'The MP3 file is too small or invalid.',
+        });
+        return;
+      }
+
+      if (!isValidMp3MagicBytes(buffer)) {
+        res.status(400).json({
+          error: 'UnsupportedMediaType',
+          message: 'Please upload a valid MP3 file.',
+        });
+        return;
+      }
+
+      const { wedding } = resolved;
+      const originalName = sanitizeAudioFileName(req.get('x-file-name'));
+      const previousMusicId = wedding.musicId ? String(wedding.musicId) : null;
+
+      const audioId = new mongoose.Types.ObjectId();
+      const createdAudio = await AudioModel.create({
+        _id: audioId,
+        weddingId: wedding._id,
+        data: buffer,
+        contentType: 'audio/mpeg',
+        size: buffer.length,
+        originalName,
+      });
+
+      await WeddingModel.findByIdAndUpdate(wedding._id, {
+        $set: { musicId: createdAudio._id },
+      });
+
+      if (
+        previousMusicId &&
+        mongoose.Types.ObjectId.isValid(previousMusicId) &&
+        previousMusicId !== String(createdAudio._id)
+      ) {
+        await AudioModel.findOneAndDelete({
+          _id: new mongoose.Types.ObjectId(previousMusicId),
+          weddingId: wedding._id,
+        }).catch(() => {});
+      }
+
+      res.status(200).json({
+        music: {
+          name: createdAudio.originalName,
+          size: createdAudio.size,
+          url: `/api/audio/${String(createdAudio._id)}`,
+          updatedAt: createdAudio.createdAt,
+        },
+      });
+    } catch (error) {
+      handleHostError('PUT /api/host/:token/music', error, res, 'Failed to upload music');
+    }
+  });
+
+  // DELETE /api/host/:token/music
+  router.delete('/:token/music', async (req: Request, res: Response) => {
+    setHostPrivacyHeaders(res);
+    try {
+      const resolved = await resolveHostWedding(req.params.token);
+      if (!resolved.ok) {
+        res.status(resolved.status).json({ error: resolved.error, message: resolved.message });
+        return;
+      }
+
+      const { wedding } = resolved;
+      await WeddingModel.findByIdAndUpdate(wedding._id, {
+        $set: { musicId: null },
+      });
+
+      await AudioModel.deleteMany({ weddingId: wedding._id }).catch(() => {});
+
+      res.status(200).json({ ok: true });
+    } catch (error) {
+      handleHostError('DELETE /api/host/:token/music', error, res, 'Failed to remove music');
     }
   });
 
